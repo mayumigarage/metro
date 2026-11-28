@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class SongSignUI : MonoBehaviour
 {
-    private const string Footer = "ENTER / A  START          ESC / B  BACK          TAB / Y  OPTIONS";
+    private const string Footer = "ENTER / A  スタート          ESC / B  戻る          TAB / Y  設定";
 
     // Board layout (1440 x 760), in canvas units from the board's top left.
     private const float BoardWidth = 1440f;
@@ -94,7 +94,7 @@ public sealed class SongSignUI : MonoBehaviour
         artistText.text = string.IsNullOrWhiteSpace(song.artist) ? "-" : song.artist;
 
         int seconds = Mathf.CeilToInt((float)song.EndTime);
-        statsText.text = $"BPM {song.bpm:0.#}     ·     {seconds / 60}:{seconds % 60:00}     ·     NOTES {song.notes.Length}     ·     HOLDS {song.HoldCount}     ·     LASERS {song.lasers.Length}";
+        statsText.text = $"BPM {song.bpm:0.#}     ·     {seconds / 60}:{seconds % 60:00}     ·     ノーツ {song.notes.Length}     ·     ロング {song.HoldCount}     ·     レーザー {song.lasers.Length}";
 
         float best = ScoreTracker.GetBest(song.id);
         bestText.text = best < 0f ? "--.--<size=40>%</size>" : $"{best:0.00}<size=40>%</size>  {ScoreTracker.GetRank(best)}";
@@ -201,13 +201,11 @@ public sealed class SongSignUI : MonoBehaviour
     private void BuildLabels()
     {
         Vector2 topLeft = new Vector2(0f, 1f);
-        AddLabel("LevelName", "レベル", 40, true, LevelX, BandY + 140f);
-        AddLabel("LevelEnglish", "Level", 26, false, LevelX, BandY + 186f);
-        AddLabel("StartName", "スタート", 40, true, StartX, BandY + 140f);
-        AddLabel("StartEnglish", "Start", 26, false, StartX, BandY + 186f);
+        AddLabel("LevelName", "レベル", 40, true, LevelX, BandY + 150f);
+        AddLabel("StartName", "スタート", 40, true, StartX, BandY + 150f);
 
         // Best score where the sign names the previous station.
-        Text bestLabel = SignKit.CreateText(board, "BestLabel", "ベスト  <size=24>Best</size>", 34, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
+        Text bestLabel = SignKit.CreateText(board, "BestLabel", "ベスト", 34, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
         UiKit.Place(bestLabel, topLeft, new Vector2(72f, -(BandY + 98f)), new Vector2(500f, 46f));
         bestText = SignKit.CreateText(board, "Best", string.Empty, 64, TextAnchor.MiddleLeft, SignKit.Ink, true);
         UiKit.Place(bestText, topLeft, new Vector2(68f, -(BandY + 152f)), new Vector2(520f, 80f));

@@ -64,7 +64,7 @@ public sealed class TitleScreenUI : MonoBehaviour
         Text letter = SignKit.CreateText(disc.rectTransform, "Letter", "A", 34, TextAnchor.MiddleCenter, SignKit.Face, true);
         UiKit.Stretch(letter);
         letter.rectTransform.anchoredPosition = new Vector2(0f, 34 * SignKit.CapRaise);
-        Text button = SignKit.CreateText(prompt, "Button", "Button  <size=24><color=#8C9198>/ ENTER</color></size>", 44, TextAnchor.MiddleLeft, SignKit.Ink);
+        Text button = SignKit.CreateText(prompt, "Button", "ボタン  <size=24><color=#8C9198>/ ENTER</color></size>", 44, TextAnchor.MiddleLeft, SignKit.Ink);
         UiKit.Place(button, centre, new Vector2(84f, 44 * SignKit.CapRaise), new Vector2(340f, 70f));
 
         modes = new TitleModeSelect();

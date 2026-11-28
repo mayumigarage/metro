@@ -11,7 +11,7 @@ public sealed class ResultUI : MonoBehaviour
 {
     private static readonly Judgement[] Judgements = { Judgement.Perfect, Judgement.Great, Judgement.Good, Judgement.Miss };
 
-    private const string Footer = "↑ ↓  SELECT          ENTER / A  DECIDE          ESC / B  SONG SELECT";
+    private const string Footer = "↑ ↓  選択          ENTER / A  決定          ESC / B  曲選択へ";
     private const float BoardWidth = 1640f;
     private const float BoardHeight = 860f;
     private const float Frame = 18f;
@@ -77,10 +77,9 @@ public sealed class ResultUI : MonoBehaviour
         rankBadge.Rect.anchorMax = topLeft;
         rankBadge.Rect.anchoredPosition = new Vector2(RankX, -(BandTop + BandHeight * 0.5f));
         AddCentredLabel(face, "RankName", "ランク", 36, true, RankX, BandTop + BandHeight * 0.5f + RankDiameter * 0.5f + 34f);
-        AddCentredLabel(face, "RankEnglish", "Rank", 22, false, RankX, BandTop + BandHeight * 0.5f + RankDiameter * 0.5f + 72f);
 
         // Achievement rate right of the rank, under the band.
-        Text percentLabel = SignKit.CreateText(face, "PercentLabel", SignKit.Bilingual("達成率", "Achievement", 20), 30, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
+        Text percentLabel = SignKit.CreateText(face, "PercentLabel", "達成率", 30, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
         UiKit.Place(percentLabel, topLeft, new Vector2(478f, -322f), new Vector2(560f, 44f));
         percentText = SignKit.CreateText(face, "Percent", string.Empty, 124, TextAnchor.MiddleLeft, SignKit.Ink, true);
         UiKit.Place(percentText, topLeft, new Vector2(470f, -362f), new Vector2(600f, 150f));
@@ -90,8 +89,8 @@ public sealed class ResultUI : MonoBehaviour
         RectTransform listRect = UiKit.CreateRect(face, "Actions");
         UiKit.Place(listRect, topLeft, new Vector2(60f, -606f), new Vector2(640f, 122f));
         list = new MenuList(listRect, 56f, 10f, 28, MenuList.Look.Sign);
-        list.AddAction("RETRY", null, flow.Retry);
-        list.AddAction("SONG SELECT", null, flow.QuitToSongSelect);
+        list.AddAction("やり直し", null, flow.Retry);
+        list.AddAction("曲選択へ", null, flow.QuitToSongSelect);
 
         Text footer = SignKit.CreateText(face, "Footer", Footer, 18, TextAnchor.MiddleLeft, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(0f, 0f), new Vector2(62f, 24f), new Vector2(1200f, 28f));
@@ -117,7 +116,7 @@ public sealed class ResultUI : MonoBehaviour
         rankBadge.SetCode(score.Rank, null);
 
         recordBox.gameObject.SetActive(autoPlayed || newRecord);
-        recordText.text = autoPlayed ? "AUTO PLAY" : "NEW RECORD";
+        recordText.text = autoPlayed ? "オートプレイ" : "自己ベスト更新";
         Color recordColor = autoPlayed ? SignKit.InkDim : SignKit.MetroRed;
         recordText.color = recordColor;
         recordBox.color = recordColor;
@@ -182,7 +181,7 @@ public sealed class ResultUI : MonoBehaviour
         AngularGraphic rule = UiKit.CreatePanel(face, "Rule", UiKit.WithAlpha(SignKit.Ink, 0.2f));
         UiKit.Place(rule, topLeft, new Vector2(left, -548f), new Vector2(BoardWidth - Frame * 2f - left - 62f, 2f));
 
-        Text comboLabel = SignKit.CreateText(face, "ComboLabel", "MAX COMBO", 26, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
+        Text comboLabel = SignKit.CreateText(face, "ComboLabel", "最大コンボ", 26, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
         UiKit.Place(comboLabel, topLeft, new Vector2(left, -566f), new Vector2(240f, 40f));
         comboText = SignKit.CreateText(face, "Combo", "0", 28, TextAnchor.MiddleRight, SignKit.Ink, true);
         UiKit.Place(comboText, topRight, new Vector2(-62f, -566f), new Vector2(300f, 40f));

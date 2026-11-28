@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class PauseMenuUI : MonoBehaviour
 {
-    private const string Footer = "↑ ↓  SELECT        ENTER / A  OK        TAB / Y  SETTINGS        ESC / B  RESUME";
+    private const string Footer = "↑ ↓  選択        ENTER / A  決定        TAB / Y  設定        ESC / B  再開";
 
     private GameFlow flow;
     private MenuList list;
@@ -43,7 +43,7 @@ public sealed class PauseMenuUI : MonoBehaviour
         badge.Rect.anchorMin = topLeft;
         badge.Rect.anchorMax = topLeft;
         badge.Rect.anchoredPosition = new Vector2(82f, -78f);
-        SignKit.CreateHeading(face, "一時停止", "Paused", new Vector2(156f, -26f), 48);
+        SignKit.CreateHeading(face, "一時停止", new Vector2(156f, -26f), 48);
 
         songText = SignKit.CreateFittedText(face, "Song", 28, 18, TextAnchor.MiddleRight, SignKit.Ink, true);
         UiKit.Place(songText, topRight, new Vector2(-40f, -36f), new Vector2(400f, 40f));
@@ -55,10 +55,10 @@ public sealed class PauseMenuUI : MonoBehaviour
         RectTransform listRect = UiKit.CreateRect(face, "List");
         UiKit.Place(listRect, topLeft, new Vector2(40f, -190f), new Vector2(868f, 232f));
         list = new MenuList(listRect, 46f, 6f, 23, MenuList.Look.Sign);
-        list.AddAction("RESUME", "カウントダウンの後、続きから再開", flow.Resume);
-        list.AddAction("RETRY", "この曲を最初からやり直す", flow.Retry);
-        list.AddAction("SONG SELECT", "曲選択に戻る", flow.QuitToSongSelect);
-        list.AddAction("SETTINGS", "設定（速度・音量・表示など）を開く", flow.OpenOptions);
+        list.AddAction("再開", "カウントダウンの後、続きから再開", flow.Resume);
+        list.AddAction("やり直し", "この曲を最初からやり直す", flow.Retry);
+        list.AddAction("曲選択へ", "曲選択に戻る", flow.QuitToSongSelect);
+        list.AddAction("設定", "設定（速度・音量・表示など）を開く", flow.OpenOptions);
         list.SelectionChanged += RefreshDescription;
 
         AngularGraphic rule = UiKit.CreatePanel(face, "Rule", UiKit.WithAlpha(SignKit.Ink, 0.18f));

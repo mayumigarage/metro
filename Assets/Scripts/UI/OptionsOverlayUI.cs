@@ -42,7 +42,7 @@ public sealed class OptionsOverlayUI : MonoBehaviour
         UiKit.Place(board, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 1000f));
         Transform face = SignKit.CreateBoard(board, "Board", 16f, 14f).transform;
 
-        SignKit.CreateHeading(face, "オプション", "Options", new Vector2(44f, -26f), 48);
+        SignKit.CreateHeading(face, "オプション", new Vector2(44f, -26f), 48);
         band = SignKit.CreateBand(face, "LineBand", SignKit.MetroRed, 148f, 14f);
 
         RectTransform listRect = UiKit.CreateRect(face, "OptionList");

@@ -322,13 +322,13 @@ public sealed class ChartLoader : MonoBehaviour
     }
 #endif
 
-    /// <summary>Library indices of the songs in <paramref name="genre"/>, in library order (easiest first).</summary>
+    /// <summary>Library indices of the songs in the folder <paramref name="genre"/>, in library order (easiest first).</summary>
     public List<int> GetSongIndices(SongGenre genre)
     {
         List<int> indices = new List<int>();
         for (int index = 0; index < songs.Count; index++)
         {
-            if (songs[index].Genre == genre)
+            if (genre != null && genre.Contains(songs[index]))
             {
                 indices.Add(index);
             }
@@ -341,7 +341,7 @@ public sealed class ChartLoader : MonoBehaviour
     /// The songs of <paramref name="genre"/> as the song select shows them: charts with the
     /// same title and artist (ignoring case) are the difficulties of one song. Each entry
     /// holds the library indices of one song's charts, lowest difficulty grade first; the
-    /// songs come in the library order of their first chart.
+    /// songs come in the player's chosen order (<see cref="SongLibraryOrder.SortGroups"/>).
     /// </summary>
     public List<List<int>> GetSongGroups(SongGenre genre)
     {
@@ -367,6 +367,7 @@ public sealed class ChartLoader : MonoBehaviour
                 : left.CompareTo(right));
         }
 
+        SongLibraryOrder.SortGroups(groups, songs);
         return groups;
     }
 

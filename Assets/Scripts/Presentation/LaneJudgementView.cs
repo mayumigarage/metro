@@ -122,7 +122,7 @@ public sealed class LaneJudgementView : MonoBehaviour
         }
         else if (result.part == NotePart.HoldEnd && result.judgement == Judgement.Miss && result.deltaSeconds < 0d)
         {
-            detail = "HOLD RELEASED";
+            detail = "ロング離し";
         }
 
         Show(result.lane, result.judgement, detail, detailColor);
@@ -132,7 +132,7 @@ public sealed class LaneJudgementView : MonoBehaviour
     {
         // The floor lane of the laser's stick (ZL for the left stick, ZR for the right).
         int lane = 2 + Mathf.Clamp(result.side, 0, 1);
-        Show(lane, result.judgement, $"LASER  {result.trackingAccuracy * 100f:0}%", RhythmStageView.GetStickColor(result.side));
+        Show(lane, result.judgement, $"レーザー  {result.trackingAccuracy * 100f:0}%", RhythmStageView.GetStickColor(result.side));
     }
 
     private void Show(int lane, Judgement judgement, string detail, Color detailColor)

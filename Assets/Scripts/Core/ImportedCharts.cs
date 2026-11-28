@@ -76,15 +76,15 @@ public static class ImportedCharts
         if (ofSong.Count <= 1)
         {
             return NativeDialogs.ConfirmDelete(title,
-                $"「{chosen.title}」[{chosen.Difficulty.JapaneseName} Lv{chosen.level}] を削除しますか？\n\n{consequences}")
+                $"「{chosen.title}」[{chosen.Difficulty.Name} Lv{chosen.level}] を削除しますか？\n\n{consequences}")
                 ? new List<SongChartData> { chosen }
                 : null;
         }
 
-        string difficulties = string.Join("、", ofSong.Select(chart => $"{chart.Difficulty.JapaneseName} Lv{chart.level}"));
+        string difficulties = string.Join("、", ofSong.Select(chart => $"{chart.Difficulty.Name} Lv{chart.level}"));
         switch (NativeDialogs.AskDelete(title,
             $"「{chosen.title}」を削除しますか？\n読み込んだ難易度: {difficulties}\n\n{consequences}\n\n"
-            + $"はい: {ofSong.Count} 難易度すべて削除\nいいえ: {chosen.Difficulty.JapaneseName} だけ削除\nキャンセル: 削除しない"))
+            + $"はい: {ofSong.Count} 難易度すべて削除\nいいえ: {chosen.Difficulty.Name} だけ削除\nキャンセル: 削除しない"))
         {
             case NativeDialogs.Answer.Yes:
                 return ofSong;

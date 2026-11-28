@@ -18,7 +18,7 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class NameEntryUI : MonoBehaviour
 {
-    private const string Footer = "KEYS  TYPE / BACKSPACE / ENTER OK / ESC CANCEL        PAD  A INPUT / B DELETE / START OK";
+    private const string Footer = "キーボード  そのまま入力 / BACKSPACE 削除 / ENTER 決定 / ESC やめる        パッド  A 入力 / B 削除 / START 決定";
     private const float RepeatDelaySeconds = 0.38f;
     private const float RepeatIntervalSeconds = 0.09f;
     private const float StickThreshold = 0.55f;
@@ -89,7 +89,7 @@ public sealed class NameEntryUI : MonoBehaviour
         UiKit.Place(board, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(gridWidth + 112f, 800f));
         Transform face = SignKit.CreateBoard(board, "Board", 16f, 14f).transform;
 
-        SignKit.CreateHeading(face, "プレイヤー名", "Player Name", new Vector2(44f, -26f), 48);
+        SignKit.CreateHeading(face, "プレイヤー名", new Vector2(44f, -26f), 48);
         band = SignKit.CreateBand(face, "LineBand", lineColor, 148f, 14f);
 
         fieldBox = SignKit.CreateRoundedRect(face, "Field", SignKit.Ink, 10f, 3f);
@@ -294,13 +294,13 @@ public sealed class NameEntryUI : MonoBehaviour
         switch (key.Kind)
         {
             case KeyKind.Space:
-                return "SPACE";
+                return "空白";
             case KeyKind.Delete:
-                return "DEL";
+                return "削除";
             case KeyKind.Cancel:
-                return "CANCEL";
+                return "やめる";
             case KeyKind.Ok:
-                return "OK";
+                return "決定";
             default:
                 return key.Character.ToString();
         }

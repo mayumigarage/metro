@@ -7,14 +7,19 @@ using UnityEngine.UI;
 /// Genre (folder) select, laid out like a transfer sign: a full-screen board with the
 /// station name "Genre" and a row of line badges, each with its English name below
 /// (this screen is English only). A badge's number is how many songs (stations) the genre has. Left /
-/// right choose, confirm rides the chosen line into the song select.
+/// right choose, confirm rides the chosen line into the song select. The row of tabs under the
+/// heading (Q / E, LB / RB, or a click) picks how the library is sorted into folders: genre,
+/// date added, artist or title initial, or all songs in one (<see cref="SongLibraryOrder"/>).
 /// </summary>
 public sealed class GenreSelectUI : MonoBehaviour
 {
-    private const string Footer = "← →  SELECT          ENTER / A  DECIDE          ESC / B  TITLE          I  IMPORT";
+    private const string Footer = "← →  選択        Q / E  分け方        ENTER / A  決定        ESC / B  タイトルへ        I  読み込み";
     private const float BadgeDiameter = 250f;
     private const float BadgeSpacing = 380f;
-    private const float BadgeY = -110f;
+    private const float RowWidth = 1680f;
+    private const float BadgeY = -130f;
+    private const float TitleY = 290f;
+    private const float GroupingRowY = 132f;
     private const float SelectedScale = 1.12f;
     private const float IntroSeconds = 0.45f;
 
@@ -23,6 +28,7 @@ public sealed class GenreSelectUI : MonoBehaviour
         public SongGenre Genre;
         public LineBadge Badge;
         public Text Name;
+        public float X;
         public int SongCount;
         public float Scale = 1f;
         public float ShakeUntil;
@@ -31,6 +37,12 @@ public sealed class GenreSelectUI : MonoBehaviour
     private readonly List<Folder> folders = new List<Folder>();
     private GameFlow flow;
     private ChartLoader charts;
+    private RectTransform root;
+    private Text title;
+    private SignTabRow groupingRow;
+    private SongGrouping builtGrouping = (SongGrouping)(-1);
+    private float spacing = BadgeSpacing;
+    private float foldersBuiltAt;
     private Text message;
     private int selected;
     private float shownAt;
@@ -48,15 +60,30 @@ public sealed class GenreSelectUI : MonoBehaviour
     {
         flow = gameFlow;
         charts = chartLoader;
-        RectTransform root = (RectTransform)transform;
+        root = (RectTransform)transform;
         Group = gameObject.AddComponent<CanvasGroup>();
         Vector2 centre = new Vector2(0.5f, 0.5f);
 
         RoundedRectGraphic face = SignKit.CreateBoard(root, "Board", 26f, 10f);
         face.raycastTarget = true;
 
-        Text title = SignKit.CreateText(root, "Title", "Genre", 150, TextAnchor.MiddleCenter, SignKit.Ink, true);
-        UiKit.Place(title, centre, new Vector2(0f, 250f), new Vector2(1400f, 200f));
+        title = SignKit.CreateText(root, "Title", "ジャンル", 140, TextAnchor.MiddleCenter, SignKit.Ink, true);
+        UiKit.Place(title, centre, new Vector2(0f, TitleY), new Vector2(1400f, 190f));
+
+        // How the library is sorted into folders.
+        groupingRow = SignTabRow.Create(root, "Grouping", "分け方", SongLibraryOrder.GroupingNames, 26, 50f);
+        groupingRow.Rect.anchorMin = centre;
+        groupingRow.Rect.anchorMax = centre;
+        groupingRow.Rect.pivot = centre;
+        groupingRow.Rect.anchoredPosition = new Vector2(0f, GroupingRowY);
+        groupingRow.Clicked = index =>
+        {
+            if (CanAct)
+            {
+                SetGrouping((SongGrouping)index);
+            }
+        };
+        groupingRow.Stepped = StepGrouping;
 
         // Station code box in the corner, like the exit numbers on the sign.
         RoundedRectGraphic codeBox = SignKit.CreateRoundedRect(root, "CodeBox", SignKit.Ink, 12f, 6f);
@@ -65,39 +92,8 @@ public sealed class GenreSelectUI : MonoBehaviour
         UiKit.Stretch(code);
         code.rectTransform.anchoredPosition = new Vector2(0f, 54 * SignKit.CapRaise);
 
-        for (int index = 0; index < SongGenre.All.Length; index++)
-        {
-            SongGenre genre = SongGenre.All[index];
-            float x = (index - (SongGenre.All.Length - 1) * 0.5f) * BadgeSpacing;
-            Folder folder = new Folder { Genre = genre };
-
-            folder.Badge = LineBadge.Create(root, $"Badge_{genre.Id}", genre.Color, BadgeDiameter);
-            folder.Badge.Rect.anchoredPosition = new Vector2(x, BadgeY);
-            int folderIndex = index;
-            UiPointerRelay relay = SignKit.AddRelay(folder.Badge.Face);
-            relay.Entered = () =>
-            {
-                if (!flow.IsBusy)
-                {
-                    Select(folderIndex);
-                }
-            };
-            relay.Clicked = eventData =>
-            {
-                if (!flow.IsBusy)
-                {
-                    Select(folderIndex);
-                    Decide();
-                }
-            };
-
-            folder.Name = SignKit.CreateText(root, $"Name_{genre.Id}", genre.EnglishName, 54, TextAnchor.MiddleCenter, SignKit.Ink, true);
-            UiKit.Place(folder.Name, centre, new Vector2(x, BadgeY - 210f), new Vector2(BadgeSpacing, 70f));
-            folders.Add(folder);
-        }
-
         message = SignKit.CreateText(root, "Message", string.Empty, 30, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
-        UiKit.Place(message, centre, new Vector2(0f, -425f), new Vector2(1200f, 44f));
+        UiKit.Place(message, centre, new Vector2(0f, -430f), new Vector2(1400f, 44f));
 
         Text footer = SignKit.CreateText(root, "Footer", Footer, 24, TextAnchor.MiddleCenter, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 34f));
@@ -124,7 +120,7 @@ public sealed class GenreSelectUI : MonoBehaviour
             }
         };
 
-        Text label = SignKit.CreateText(button, "Label", "+ IMPORT", 34, TextAnchor.MiddleCenter, SignKit.Ink, true);
+        Text label = SignKit.CreateText(button, "Label", "+ 読み込む", 34, TextAnchor.MiddleCenter, SignKit.Ink, true);
         UiKit.Stretch(label);
         label.rectTransform.anchoredPosition = new Vector2(0f, 34 * SignKit.CapRaise);
     }
@@ -135,7 +131,113 @@ public sealed class GenreSelectUI : MonoBehaviour
         Group.alpha = 1f;
         shownAt = Time.unscaledTime;
         messageUntil = 0f;
-        selected = genre != null ? genre.Index : selected;
+        BuildFolders(true);
+        int index = folders.FindIndex(folder => folder.Genre == genre);
+        selected = index >= 0 ? index : Mathf.Clamp(selected, 0, folders.Count - 1);
+        RefreshCounts();
+        if (index < 0)
+        {
+            SelectFirstWithSongs();
+        }
+    }
+
+    private bool CanAct => !flow.IsBusy && flow.CurrentState == GameFlow.State.GenreSelect;
+
+    /// <summary>Makes a badge and a name for every folder of the current grouping (again, when it changed).</summary>
+    private void BuildFolders(bool snapRow)
+    {
+        SongGrouping grouping = SongLibraryOrder.Grouping;
+        groupingRow.Select((int)grouping, snapRow);
+        title.text = SongLibraryOrder.GroupingTitles[(int)grouping];
+        if (grouping == builtGrouping)
+        {
+            return;
+        }
+
+        builtGrouping = grouping;
+        foreach (Folder old in folders)
+        {
+            Destroy(old.Badge.gameObject);
+            Destroy(old.Name.gameObject);
+        }
+
+        folders.Clear();
+        foldersBuiltAt = Time.unscaledTime;
+        SongGenre[] genres = SongLibraryOrder.Folders(grouping);
+
+        // Up to four folders keep the full size; more are packed into the same width.
+        spacing = Mathf.Min(BadgeSpacing, RowWidth / Mathf.Max(1, genres.Length));
+        float size = spacing / BadgeSpacing;
+        Vector2 centre = new Vector2(0.5f, 0.5f);
+        int insertAt = message.rectTransform.GetSiblingIndex();
+        for (int index = 0; index < genres.Length; index++)
+        {
+            SongGenre genre = genres[index];
+            Folder folder = new Folder { Genre = genre, X = (index - (genres.Length - 1) * 0.5f) * spacing };
+
+            folder.Badge = LineBadge.Create(root, $"Badge_{genre.Id}", genre.Color, BadgeDiameter * size);
+            folder.Badge.Rect.anchoredPosition = new Vector2(folder.X, BadgeY);
+            folder.Badge.Rect.SetSiblingIndex(insertAt++);
+            int folderIndex = index;
+            UiPointerRelay relay = SignKit.AddRelay(folder.Badge.Face);
+            relay.Entered = () =>
+            {
+                if (!flow.IsBusy)
+                {
+                    Select(folderIndex);
+                }
+            };
+            relay.Clicked = eventData =>
+            {
+                if (!flow.IsBusy)
+                {
+                    Select(folderIndex);
+                    Decide();
+                }
+            };
+
+            int nameSize = Mathf.RoundToInt(54f * Mathf.Lerp(1f, size, 0.7f));
+            folder.Name = SignKit.CreateText(root, $"Name_{genre.Id}", genre.ShortName, nameSize, TextAnchor.MiddleCenter, SignKit.Ink, true);
+            UiKit.Place(folder.Name, centre, new Vector2(folder.X, BadgeY - BadgeDiameter * 0.5f * size - 85f), new Vector2(spacing, 70f));
+            folder.Name.rectTransform.SetSiblingIndex(insertAt++);
+            folders.Add(folder);
+        }
+    }
+
+    private void SelectFirstWithSongs()
+    {
+        int first = folders.FindIndex(folder => folder.SongCount > 0);
+        selected = first >= 0 ? first : 0;
+    }
+
+    private void StepGrouping(int direction)
+    {
+        if (!CanAct)
+        {
+            return;
+        }
+
+        int count = SongLibraryOrder.GroupingNames.Length;
+        SetGrouping((SongGrouping)(((int)SongLibraryOrder.Grouping + direction + count) % count));
+    }
+
+    /// <summary>Sorts the library into the folders of <paramref name="grouping"/>; the first folder with songs is chosen.</summary>
+    private void SetGrouping(SongGrouping grouping)
+    {
+        if (grouping == SongLibraryOrder.Grouping)
+        {
+            return;
+        }
+
+        SongLibraryOrder.Grouping = grouping;
+        messageUntil = 0f;
+        BuildFolders(false);
+        RefreshCounts();
+        SelectFirstWithSongs();
+    }
+
+    private void RefreshCounts()
+    {
         foreach (Folder folder in folders)
         {
             folder.SongCount = charts.GetSongCount(folder.Genre);
@@ -157,7 +259,9 @@ public sealed class GenreSelectUI : MonoBehaviour
     {
         float now = Time.unscaledTime;
         float age = now - shownAt;
+        float popAge = now - Mathf.Max(shownAt, foldersBuiltAt);
         message.enabled = now < messageUntil;
+        groupingRow.Tick();
 
         for (int index = 0; index < folders.Count; index++)
         {
@@ -166,10 +270,9 @@ public sealed class GenreSelectUI : MonoBehaviour
             folder.Scale = Mathf.Lerp(folder.Scale, isSelected ? SelectedScale : 1f, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 18f));
 
             // The badges pop in one after another.
-            float pop = Ease.OutBack((age - index * 0.06f) / IntroSeconds);
+            float pop = Ease.OutBack((popAge - index * 0.06f) / IntroSeconds);
             float shake = now < folder.ShakeUntil ? Mathf.Sin(now * 60f) * 10f * (folder.ShakeUntil - now) / 0.35f : 0f;
-            float x = (index - (folders.Count - 1) * 0.5f) * BadgeSpacing;
-            folder.Badge.Rect.anchoredPosition = new Vector2(x + shake, BadgeY);
+            folder.Badge.Rect.anchoredPosition = new Vector2(folder.X + shake, BadgeY);
             folder.Badge.Rect.localScale = Vector3.one * folder.Scale * Mathf.Lerp(0.6f, 1f, pop);
             folder.Badge.Group.alpha = Mathf.Clamp01(pop * 2f);
 
@@ -195,6 +298,16 @@ public sealed class GenreSelectUI : MonoBehaviour
             flow.ImportCharts();
             ignoreInputUntilFrame = Time.frameCount + 3;
             return;
+        }
+
+        if (MenuInput.PagePrevious)
+        {
+            StepGrouping(-1);
+        }
+
+        if (MenuInput.PageNext)
+        {
+            StepGrouping(1);
         }
 
         if (MenuInput.Left)
@@ -230,7 +343,9 @@ public sealed class GenreSelectUI : MonoBehaviour
         if (folder.SongCount == 0)
         {
             folder.ShakeUntil = Time.unscaledTime + 0.35f;
-            message.text = $"No songs in {folder.Genre.EnglishName} yet   ( set \"genre\": \"{folder.Genre.Id}\" in a chart )";
+            message.text = SongLibraryOrder.Grouping == SongGrouping.Genre
+                ? $"「{folder.Genre.ShortName}」の曲はまだありません（譜面に \"genre\": \"{folder.Genre.Id}\" を指定）"
+                : $"「{folder.Genre.ShortName}」の曲はありません";
             messageUntil = Time.unscaledTime + 2.2f;
             return;
         }

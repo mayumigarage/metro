@@ -39,6 +39,9 @@ public static class ChartPackage
 
         /// <summary>Genre of the first chart written (or already there): where to look for it.</summary>
         public SongGenre Genre;
+
+        /// <summary>The first chart written (or already there).</summary>
+        public SongChartData Chart;
     }
 
     /// <summary>A chart that is already in the library.</summary>
@@ -159,7 +162,7 @@ public static class ChartPackage
     private static string Describe(SongChartData chart)
     {
         string artist = string.IsNullOrWhiteSpace(chart.artist) ? string.Empty : " / " + chart.artist;
-        return $"{chart.title}{artist}  [{chart.Difficulty.JapaneseName} Lv{chart.level}]";
+        return $"{chart.title}{artist}  [{chart.Difficulty.Name} Lv{chart.level}]";
     }
 
     /// <summary>The charts of a package or of a bare chart file; a package is unpacked into <paramref name="temporary"/>.</summary>
@@ -385,6 +388,7 @@ public static class ChartPackage
         {
             SongChartData chart = item.Chart;
             result.Genre ??= chart.Genre;
+            result.Chart ??= chart;
             if (item.AlreadyThere)
             {
                 continue;

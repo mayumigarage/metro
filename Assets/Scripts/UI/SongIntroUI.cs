@@ -3,8 +3,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The screen between the train doors and the song, like the display above a car's door
-/// announcing the next stop: the service box (the chart's difficulty: 各停 / 快速 / 急行 /
-/// 特急) top left, the artist and, large, "まもなく / Soon" and the song title, "metro" top
+/// announcing the next stop: the service box (the chart's difficulty: LOCAL / RAPID /
+/// EXPRESS / LIMITED EXPRESS) top left, the artist and, large, "Soon" and the song title, "metro" top
 /// right, a rule in the difficulty colour, and the cover art (or the song's station badge)
 /// below it. <see cref="GameFlow"/> shows it while the doors are shut, holds it for a few
 /// seconds once they are open (the bottom rule fills meanwhile) and fades it out over the
@@ -23,7 +23,7 @@ public sealed class SongIntroUI : MonoBehaviour
     private CanvasGroup group;
     private RoundedRectGraphic serviceBox;
     private Text serviceName;
-    private Text serviceEnglish;
+    private Text serviceLevel;
     private Text artistText;
     private Text titleText;
     private RectTransform titleBlock;
@@ -34,7 +34,6 @@ public sealed class SongIntroUI : MonoBehaviour
     private RawImage cover;
     private LineBadge stationBadge;
     private Text soonText;
-    private Text soonEnglish;
 
     private float holdStart = -1f;
     private float holdSeconds = 1f;
@@ -62,16 +61,14 @@ public sealed class SongIntroUI : MonoBehaviour
         // Service box (the difficulty), as the train's type sits in the display's corner.
         serviceBox = SignKit.CreateRoundedRect(root, "ServiceBox", SignKit.MetroRed, 12f);
         UiKit.Place(serviceBox, topLeft, new Vector2(Margin, -48f), new Vector2(392f, 150f));
-        serviceName = SignKit.CreateText(serviceBox.rectTransform, "Name", string.Empty, 76, TextAnchor.MiddleCenter, Color.white, true);
-        UiKit.Place(serviceName, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(392f, 96f));
-        serviceEnglish = SignKit.CreateText(serviceBox.rectTransform, "English", string.Empty, 26, TextAnchor.MiddleCenter, Color.white, true);
-        UiKit.Place(serviceEnglish, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(392f, 38f));
+        serviceName = SignKit.CreateFittedText(serviceBox.rectTransform, "Name", 76, 32, TextAnchor.MiddleCenter, Color.white, true);
+        UiKit.Place(serviceName, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(360f, 96f));
+        serviceLevel = SignKit.CreateText(serviceBox.rectTransform, "Level", string.Empty, 26, TextAnchor.MiddleCenter, Color.white, true);
+        UiKit.Place(serviceLevel, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(392f, 38f));
 
-        // "まもなく / Soon" under the box, the title beside it.
-        soonText = SignKit.CreateText(root, "Soon", "まもなく", 36, TextAnchor.MiddleLeft, SignKit.InkSoft, true);
-        UiKit.Place(soonText, topLeft, new Vector2(Margin + 4f, -208f), new Vector2(420f, 50f));
-        soonEnglish = SignKit.CreateText(root, "SoonEnglish", "Soon", 92, TextAnchor.MiddleLeft, SignKit.Ink, true);
-        UiKit.Place(soonEnglish, topLeft, new Vector2(Margin, -244f), new Vector2(420f, 120f));
+        // "Soon" under the box, the title beside it.
+        soonText = SignKit.CreateText(root, "Soon", "Soon", 92, TextAnchor.MiddleLeft, SignKit.Ink, true);
+        UiKit.Place(soonText, topLeft, new Vector2(Margin, -232f), new Vector2(420f, 120f));
 
         titleBlock = UiKit.CreateRect(root, "TitleBlock");
         titleBlock.anchorMin = topLeft;
@@ -145,9 +142,9 @@ public sealed class SongIntroUI : MonoBehaviour
         Color letter = lineColor.grayscale > 0.6f ? SignKit.DarkInk : Color.white;
         serviceBox.color = lineColor;
         serviceName.color = letter;
-        serviceEnglish.color = letter;
-        serviceName.text = difficulty.JapaneseName;
-        serviceEnglish.text = $"{difficulty.Name.ToUpperInvariant()}   LV {SongGenre.FormatStation(song.level)}";
+        serviceLevel.color = letter;
+        serviceName.text = difficulty.Name.ToUpperInvariant();
+        serviceLevel.text = $"LV {SongGenre.FormatStation(song.level)}";
         headerRule.color = lineColor;
         bottomFill.color = lineColor;
 

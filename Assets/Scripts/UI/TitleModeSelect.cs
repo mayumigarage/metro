@@ -20,7 +20,7 @@ public enum TitleMode
 /// </summary>
 public sealed class TitleModeSelect
 {
-    private const string Footer = "← →  SELECT          ENTER / A  DECIDE          ESC / B  BACK";
+    private const string Footer = "← →  選択          ENTER / A  決定          ESC / B  戻る";
     private const float BandY = 20f;
     private const float BandLeft = -660f;
     private const float BandRight = 700f;
@@ -47,7 +47,6 @@ public sealed class TitleModeSelect
         public RoundedRectGraphic Outline;
         public Text Number;
         public Text Name;
-        public Text English;
         public float Scale = 1f;
         public float ShakeAt = -10f;
     }
@@ -98,7 +97,6 @@ public sealed class TitleModeSelect
         Vector2 centre = new Vector2(0.5f, 0.5f);
 
         string[] names = { "ソロ", "マルチ", "エディター" };
-        string[] english = { "Solo", "Multi  ·  coming soon", "Chart Editor" };
         TitleMode[] modes = { TitleMode.Solo, TitleMode.Multi, TitleMode.Editor };
         float middle = (BandLeft + Notch + BandRight - HeadLength) * 0.5f;
 
@@ -162,11 +160,9 @@ public sealed class TitleModeSelect
 
             entry.Name = SignKit.CreateText(root, $"Name_{entry.Mode}", names[index], 58, TextAnchor.MiddleCenter, SignKit.Ink, true);
             UiKit.Place(entry.Name, centre, new Vector2(entry.X, BandY - 170f), new Vector2(BoxSpacing, 80f));
-            entry.English = SignKit.CreateText(root, $"English_{entry.Mode}", english[index], 26, TextAnchor.MiddleCenter, SignKit.InkSoft);
-            UiKit.Place(entry.English, centre, new Vector2(entry.X, BandY - 228f), new Vector2(BoxSpacing, 40f));
         }
 
-        message = SignKit.CreateText(root, "Message", "マルチプレイは準備中です  <size=26>Multiplayer is coming soon</size>", 34, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
+        message = SignKit.CreateText(root, "Message", "マルチプレイは準備中です", 34, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
         UiKit.Place(message, centre, new Vector2(0f, BandY - 320f), new Vector2(1400f, 60f));
 
         RectTransform chromeRect = UiKit.CreateRect(root, "Chrome");
@@ -295,10 +291,8 @@ public sealed class TitleModeSelect
             float label = Mathf.Clamp01((age - 0.3f - index * 0.08f) / 0.3f);
             float lift = (1f - Ease.OutCubic(label)) * -20f;
             entry.Name.rectTransform.anchoredPosition = new Vector2(entry.X + shake, BandY - 170f + lift);
-            entry.English.rectTransform.anchoredPosition = new Vector2(entry.X + shake, BandY - 228f + lift);
             Color nameColor = !available ? SignKit.Disabled : isSelected ? SignKit.Ink : SignKit.InkDim;
             entry.Name.color = UiKit.WithAlpha(nameColor, label);
-            entry.English.color = UiKit.WithAlpha(available && isSelected ? SignKit.InkSoft : SignKit.Disabled, label);
         }
 
         float notice = Mathf.Clamp01((messageUntil - now) / 0.3f);

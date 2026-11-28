@@ -86,7 +86,7 @@ public sealed class TimingCalibrationUI : MonoBehaviour
         UiKit.Place(board, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 900f));
         RectTransform face = SignKit.CreateBoard(board, "Board", 16f, 14f).rectTransform;
 
-        SignKit.CreateHeading(face, "タイミング調整", "Calibration", new Vector2(44f, -26f), 48);
+        SignKit.CreateHeading(face, "タイミング調整", new Vector2(44f, -26f), 48);
         band = SignKit.CreateBand(face, "LineBand", lineColor, 148f, 14f);
 
         message = SignKit.CreateText(face, "Message", string.Empty, 26, TextAnchor.UpperCenter, SignKit.Ink, true);

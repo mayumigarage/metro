@@ -36,7 +36,7 @@ public sealed class GameFlow : MonoBehaviour
 
     [Tooltip("曲開始前の待ち時間（秒）。この間にノーツが奥から流れてくる。")]
     [SerializeField] private float leadInSeconds = 2f;
-    [Tooltip("曲決定後、ドアが開いてから曲紹介画面（まもなく）を表示しておく時間（秒）。")]
+    [Tooltip("曲決定後、ドアが開いてから曲紹介画面（Soon）を表示しておく時間（秒）。")]
     [SerializeField] private float songIntroSeconds = 3f;
     [Tooltip("ポーズ解除時のカウントダウン（秒）。")]
     [SerializeField] private float resumeCountdownSeconds = 1.5f;
@@ -400,7 +400,8 @@ public sealed class GameFlow : MonoBehaviour
         chartLoader.LoadLibrary();
         chartLoader.Select(0, false);
         browsedSong = -1;
-        genre = imported.Genre ?? genre;
+        // The folder the new chart went to, in whatever grouping the genre select is showing.
+        genre = (imported.Chart != null ? SongLibraryOrder.FolderOf(imported.Chart) : null) ?? imported.Genre ?? genre;
         genreSelect.Show(genre);
     }
 
@@ -520,7 +521,7 @@ public sealed class GameFlow : MonoBehaviour
 
     /// <summary>
     /// The sign's start: the doors close on the menus and open on the song's intro screen
-    /// ("まもなく"), which holds for <see cref="songIntroSeconds"/> before the song begins.
+    /// ("Soon"), which holds for <see cref="songIntroSeconds"/> before the song begins.
     /// </summary>
     public void DepartSong()
     {
@@ -739,7 +740,7 @@ public sealed class GameFlow : MonoBehaviour
         if (previewChart != null)
         {
             // A preview returns to the line of the chart it previewed.
-            genre = previewChart.Genre;
+            genre = SongLibraryOrder.FolderOf(previewChart) ?? previewChart.Genre;
             browsedSong = FindSong(previewChart.id);
         }
 

@@ -9,11 +9,20 @@ using UnityEngine.UI;
 /// selected station is a large badge with the song's title and artist beside it; the
 /// others shrink with their distance along the line. Up / down move along the line,
 /// left / right pick the song's difficulty (charts with the same title and artist, see
-/// <see cref="ChartLoader.GetSongGroups"/>), confirm opens the selected-song sign.
+/// <see cref="ChartLoader.GetSongGroups"/>), confirm opens the selected-song sign. Under the
+/// header sits the sort row: Q / E (LB / RB) choose what the stations are ordered by (level,
+/// title, artist, date added) and R (X) turns the order round (<see cref="SongLibraryOrder"/>).
 /// </summary>
 public sealed class SongSelectUI : MonoBehaviour
 {
-    private const string Footer = "↑ ↓  SELECT        ← →  DIFFICULTY        ENTER / A  DECIDE        ESC / B  GENRE        TAB / Y  OPTIONS";
+    private const string Footer = "↑ ↓  選択        ← →  難易度        ENTER / A  決定        ESC / B  戻る        TAB / Y  設定";
+
+    // The sort row under the header, right-aligned with it.
+    private const float SortRowY = -238f;
+    private const float SortRowRight = -66f;
+    private const float OrderPlateWidth = 220f;
+    private const float OrderPlateHeight = 50f;
+    private const float OrderFlipSeconds = 0.3f;
 
     // Route map layout, in canvas units from the top left of the screen.
     private const float LineX = 330f;
@@ -86,7 +95,7 @@ public sealed class SongSelectUI : MonoBehaviour
     private CircleGraphic lineBend;
     private LineBadge headerBadge;
     private Text headerName;
-    private Text headerEnglish;
+    private Text headerCount;
     private RectTransform detail;
     private CanvasGroup detailGroup;
     private Text titleText;
@@ -116,6 +125,14 @@ public sealed class SongSelectUI : MonoBehaviour
     private float flipAt = -10f;
     private int flipStation = -1;
     private Color flipFromColor;
+
+    // The order of the stations: the key's tab row and the plate that turns it round.
+    private SignTabRow sortRow;
+    private RectTransform orderPlate;
+    private Text orderText;
+    private ChevronGraphic orderArrow;
+    private float orderFlipAt = -10f;
+    private bool resorting;
 
     // Deleting an imported chart: the plate and key show only while one is chosen.
     private RectTransform deleteButton;
@@ -215,11 +232,123 @@ public sealed class SongSelectUI : MonoBehaviour
         BuildDetail(root);
         BuildGradeRow(root);
         BuildHeader(root);
+        BuildSortRow(root);
 
         Text footer = SignKit.CreateText(root, "Footer", Footer, 24, TextAnchor.MiddleRight, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(1f, 0f), new Vector2(-66f, 54f), new Vector2(1700f, 34f));
 
         BuildDeleteButton(root);
+    }
+
+    /// <summary>The sort row: SORT  ◁ LEVEL TITLE ARTIST ADDED ▷  and the order plate (EASY → HARD...).</summary>
+    private void BuildSortRow(RectTransform root)
+    {
+        Vector2 topRight = new Vector2(1f, 1f);
+        orderPlate = UiKit.CreateRect(root, "Order");
+        orderPlate.anchorMin = topRight;
+        orderPlate.anchorMax = topRight;
+        orderPlate.pivot = new Vector2(1f, 0.5f);
+        orderPlate.sizeDelta = new Vector2(OrderPlateWidth, OrderPlateHeight);
+        orderPlate.anchoredPosition = new Vector2(SortRowRight, SortRowY);
+
+        RoundedRectGraphic plate = SignKit.CreateRoundedRect(orderPlate, "Plate", SignKit.Face, OrderPlateHeight * 0.5f);
+        UiKit.Stretch(plate);
+        RoundedRectGraphic border = SignKit.CreateRoundedRect(orderPlate, "Border", SignKit.Ink, OrderPlateHeight * 0.5f, 3f);
+        UiKit.Stretch(border);
+        SignKit.AddRelay(plate).Clicked = eventData =>
+        {
+            if (!flow.IsBusy && flow.CurrentState == GameFlow.State.SongSelect)
+            {
+                ToggleOrder();
+            }
+        };
+
+        // A small arrow on the left that points down for the usual order and up when it is turned round.
+        orderArrow = SignKit.CreateChevron(orderPlate, "Arrow", SignKit.Ink, 4f);
+        orderArrow.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        orderArrow.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        orderArrow.rectTransform.sizeDelta = new Vector2(12f, 20f);
+        orderArrow.rectTransform.anchoredPosition = new Vector2(30f, 0f);
+
+        orderText = SignKit.CreateText(orderPlate, "Label", string.Empty, 24, TextAnchor.MiddleCenter, SignKit.Ink, true);
+        UiKit.Stretch(orderText, 40f, 0f, 14f, 0f);
+        orderText.rectTransform.anchoredPosition = new Vector2(13f, 24 * SignKit.CapRaise);
+
+        sortRow = SignTabRow.Create(root, "Sort", "並び順", SongLibraryOrder.SortNames, 24, OrderPlateHeight);
+        sortRow.Rect.anchorMin = topRight;
+        sortRow.Rect.anchorMax = topRight;
+        sortRow.Rect.pivot = new Vector2(1f, 0.5f);
+        sortRow.Rect.anchoredPosition = new Vector2(SortRowRight - OrderPlateWidth - 18f, SortRowY);
+
+        // The keys, under the row (the footer has no room left).
+        Text keys = SignKit.CreateText(root, "SortKeys", "Q / E · LB / RB  並び替え          R · X  昇順・降順", 20, TextAnchor.MiddleRight, SignKit.InkDim, true);
+        keys.rectTransform.anchorMin = topRight;
+        keys.rectTransform.anchorMax = topRight;
+        keys.rectTransform.pivot = new Vector2(1f, 0.5f);
+        keys.rectTransform.sizeDelta = new Vector2(900f, 30f);
+        keys.rectTransform.anchoredPosition = new Vector2(SortRowRight - 8f, SortRowY - 46f + 20 * SignKit.CapRaise);
+        sortRow.Clicked = index =>
+        {
+            if (!flow.IsBusy && flow.CurrentState == GameFlow.State.SongSelect)
+            {
+                SetSort((SongSort)index);
+            }
+        };
+        sortRow.Stepped = direction =>
+        {
+            if (!flow.IsBusy && flow.CurrentState == GameFlow.State.SongSelect)
+            {
+                StepSort(direction);
+            }
+        };
+    }
+
+    private void StepSort(int direction)
+    {
+        int count = SongLibraryOrder.SortNames.Length;
+        SetSort((SongSort)(((int)SongLibraryOrder.Sort + direction + count) % count));
+    }
+
+    private void SetSort(SongSort sort)
+    {
+        if (sort == SongLibraryOrder.Sort)
+        {
+            return;
+        }
+
+        SongLibraryOrder.Sort = sort;
+        Resort();
+    }
+
+    private void ToggleOrder()
+    {
+        SongLibraryOrder.Descending = !SongLibraryOrder.Descending;
+        orderFlipAt = Time.unscaledTime;
+        Resort();
+    }
+
+    /// <summary>Lines the stations up in the new order, staying on the selected song.</summary>
+    private void Resort()
+    {
+        resorting = true;
+        Show(genre, SelectedSongIndex);
+        resorting = false;
+    }
+
+    private void RefreshOrderPlate()
+    {
+        orderText.text = SongLibraryOrder.DirectionLabel;
+    }
+
+    private void AnimateSortRow()
+    {
+        sortRow.Tick();
+
+        // The plate flips over like the station badges when the order turns round.
+        float t = (Time.unscaledTime - orderFlipAt) / OrderFlipSeconds;
+        float flip = t < 1f ? Mathf.Max(0.05f, Mathf.Abs(Mathf.Cos(Ease.InOutCubic(t) * Mathf.PI))) : 1f;
+        orderPlate.localScale = new Vector3(1f, flip, 1f);
+        orderArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, SongLibraryOrder.Descending ? 90f : -90f);
     }
 
     /// <summary>The "− DELETE" plate above the footer, for imported charts only.</summary>
@@ -241,7 +370,7 @@ public sealed class SongSelectUI : MonoBehaviour
             }
         };
 
-        Text label = SignKit.CreateText(deleteButton, "Label", "− DELETE", 34, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
+        Text label = SignKit.CreateText(deleteButton, "Label", "− 削除", 34, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
         UiKit.Stretch(label);
         label.rectTransform.anchoredPosition = new Vector2(0f, 34 * SignKit.CapRaise);
 
@@ -289,7 +418,9 @@ public sealed class SongSelectUI : MonoBehaviour
         ApplyLineColor();
         headerBadge.SetCode(genre.Letter, SongGenre.FormatStation(stations.Count));
         headerName.text = genre.Name;
-        headerEnglish.text = $"{genre.EnglishName}   ·   {stations.Count} {(stations.Count == 1 ? "song" : "songs")}";
+        headerCount.text = $"{stations.Count}曲";
+        sortRow.Select((int)SongLibraryOrder.Sort, !resorting);
+        RefreshOrderPlate();
 
         RefreshDetail(SongSlideDistance);
         SnapGradeCursor();
@@ -316,6 +447,7 @@ public sealed class SongSelectUI : MonoBehaviour
         LayoutStations();
         AnimateDetail();
         AnimateGradeRow();
+        AnimateSortRow();
 
         if (flow.IsBusy || flow.CurrentState != GameFlow.State.SongSelect || stations.Count == 0)
         {
@@ -349,6 +481,21 @@ public sealed class SongSelectUI : MonoBehaviour
         if (MenuInput.Down || wheel < -0.01f)
         {
             Select(selected + 1);
+        }
+
+        if (MenuInput.PagePrevious)
+        {
+            StepSort(-1);
+        }
+
+        if (MenuInput.PageNext)
+        {
+            StepSort(1);
+        }
+
+        if (MenuInput.Toggle)
+        {
+            ToggleOrder();
         }
 
         if (MenuInput.Left)
@@ -605,12 +752,12 @@ public sealed class SongSelectUI : MonoBehaviour
         headerName.rectTransform.sizeDelta = new Vector2(900f, 80f);
         headerName.rectTransform.anchoredPosition = new Vector2(-222f, -108f);
 
-        headerEnglish = SignKit.CreateText(root, "LineEnglish", string.Empty, 30, TextAnchor.MiddleRight, SignKit.InkSoft);
-        headerEnglish.rectTransform.anchorMin = topRight;
-        headerEnglish.rectTransform.anchorMax = topRight;
-        headerEnglish.rectTransform.pivot = new Vector2(1f, 0.5f);
-        headerEnglish.rectTransform.sizeDelta = new Vector2(900f, 40f);
-        headerEnglish.rectTransform.anchoredPosition = new Vector2(-224f, -164f);
+        headerCount = SignKit.CreateText(root, "LineCount", string.Empty, 30, TextAnchor.MiddleRight, SignKit.InkSoft);
+        headerCount.rectTransform.anchorMin = topRight;
+        headerCount.rectTransform.anchorMax = topRight;
+        headerCount.rectTransform.pivot = new Vector2(1f, 0.5f);
+        headerCount.rectTransform.sizeDelta = new Vector2(900f, 40f);
+        headerCount.rectTransform.anchoredPosition = new Vector2(-224f, -164f);
     }
 
     private void BuildStations()
@@ -751,7 +898,7 @@ public sealed class SongSelectUI : MonoBehaviour
         deleteButton.gameObject.SetActive(stations.Count > 0 && ImportedCharts.Contains(SongOf(stations[selected]).id));
         if (stations.Count == 0)
         {
-            titleText.text = "NO SONGS";
+            titleText.text = "曲がありません";
             artistText.text = string.Empty;
             infoText.text = string.Empty;
             watermark.text = string.Empty;
@@ -766,7 +913,11 @@ public sealed class SongSelectUI : MonoBehaviour
         int seconds = Mathf.CeilToInt((float)song.EndTime);
         float best = ScoreTracker.GetBest(song.id);
         string bestText = best < 0f ? "--.--%" : $"{best:0.00}%  {ScoreTracker.GetRank(best)}";
-        infoText.text = $"BPM {song.bpm:0.#}        {seconds / 60}:{seconds % 60:00}        BEST  {bestText}";
+        infoText.text = $"BPM {song.bpm:0.#}        {seconds / 60}:{seconds % 60:00}        ベスト  {bestText}";
+        if (SongLibraryOrder.Sort == SongSort.Added || SongLibraryOrder.Grouping == SongGrouping.Added)
+        {
+            infoText.text += $"        追加日  {SongLibraryOrder.GetAdded(song):yyyy.MM.dd}";
+        }
         watermark.text = SelectedStationNumber;
 
         foreach (GradeTab tab in tabs)

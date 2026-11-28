@@ -228,7 +228,7 @@ public static class GameSettings
     public static float GridBeats => GridIntervalBeats[GridIntervalIndex];
 
     /// <summary>LASER COLOR choices. Index 0 is the stage's own colour for the stick (StageLayout); the rest replace it.</summary>
-    public static readonly string[] LaserColorNames = { "DEFAULT", "BLUE", "CYAN", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE", "WHITE" };
+    public static readonly string[] LaserColorNames = { "標準", "青", "水色", "緑", "黄", "オレンジ", "赤", "ピンク", "紫", "白" };
 
     private static readonly Color[] LaserColors =
     {

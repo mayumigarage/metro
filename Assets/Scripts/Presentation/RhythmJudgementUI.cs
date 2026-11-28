@@ -347,15 +347,15 @@ public sealed class RhythmJudgementUI : MonoBehaviour
             return;
         }
 
-        string status = $"HI-SPEED x{GameSettings.HiSpeed:0.0}";
+        string status = $"速度 x{GameSettings.HiSpeed:0.0}";
         if (GameSettings.Mirror)
         {
-            status += "  ·  MIRROR";
+            status += "  ·  ミラー";
         }
 
         if (GameSettings.AutoPlay)
         {
-            status += $"  ·  <color=#{ColorUtility.ToHtmlStringRGB(new Color(1f, 0.42f, 0.42f))}>AUTO</color>";
+            status += $"  ·  <color=#{ColorUtility.ToHtmlStringRGB(new Color(1f, 0.42f, 0.42f))}>オート</color>";
         }
 
         sign.SetPlayer(GameSettings.PlayerName, status);

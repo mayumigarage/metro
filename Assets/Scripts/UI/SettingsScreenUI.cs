@@ -46,7 +46,6 @@ public sealed class SettingsScreenUI : MonoBehaviour
     private sealed class Setting
     {
         public string Name;
-        public string English;
         public string Description;
         public Func<string> GetValue;
 
@@ -68,7 +67,6 @@ public sealed class SettingsScreenUI : MonoBehaviour
     private sealed class Tab
     {
         public string Name;
-        public string English;
         public readonly List<Setting> Settings = new List<Setting>();
 
         /// <summary>Text shown beside the cards (the controls on the input tab).</summary>
@@ -80,7 +78,6 @@ public sealed class SettingsScreenUI : MonoBehaviour
         public PolygonGraphic Top;
         public PolygonGraphic Side;
         public Text Label;
-        public Text EnglishLabel;
     }
 
     private sealed class Card
@@ -131,7 +128,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
 
         face = SignKit.CreateBoard(root, "Board", Frame, 26f).rectTransform;
 
-        SignKit.CreateHeading(face, "設定", "Settings", new Vector2(56f, -22f), 44);
+        SignKit.CreateHeading(face, "設定", new Vector2(56f, -22f), 44);
 
         RectTransform close = SettingsButton.CreateClose(face, "Close");
         close.anchoredPosition = new Vector2(-40f, -32f);
@@ -239,95 +236,92 @@ public sealed class SettingsScreenUI : MonoBehaviour
 
     private void CreateTabs()
     {
-        Tab gameplay = AddTab("ゲームプレイ", "Gameplay");
-        Add(gameplay, "速度", "Hi-Speed", "ノーツとレーザーが流れてくる速さ",
+        Tab gameplay = AddTab("ゲームプレイ");
+        Add(gameplay, "速度", "ノーツとレーザーが流れてくる速さ",
             () => $"{GameSettings.HiSpeed:0.0}", steps => GameSettings.HiSpeed += steps * 0.1f, 5, "0.1", "0.5");
-        Add(gameplay, "流れ方", "Approach", "加速：奥ではゆっくり、判定ラインに近づくほど速くなる（判定ラインでの速さとタイミングは一定と同じ）",
+        Add(gameplay, "流れ方", "加速：奥ではゆっくり、判定ラインに近づくほど速くなる（判定ラインでの速さとタイミングは一定と同じ）",
             () => GameSettings.ApproachAccelerate ? "加速" : "一定", steps => GameSettings.ApproachAccelerate = !GameSettings.ApproachAccelerate);
-        Add(gameplay, "加速の強さ", "Accel Level", "流れ方が「加速」のときの奥での遅さ。大きいほど奥でゆっくりになり、その分ノーツが早くから見える",
+        Add(gameplay, "加速の強さ", "流れ方が「加速」のときの奥での遅さ。大きいほど奥でゆっくりになり、その分ノーツが早くから見える",
             () => $"{GameSettings.ApproachStrength}", steps => GameSettings.ApproachStrength += steps, 3, "1", "3");
-        Add(gameplay, "判定タイミング", "Judge Offset", "判定タイミングの補正。遅れて押しがち（SLOW が多い）なら +、早く押しがち（FAST が多い）なら −",
+        Add(gameplay, "判定タイミング", "判定タイミングの補正。遅れて押しがち（SLOW が多い）なら +、早く押しがち（FAST が多い）なら −",
             () => $"{GameSettings.JudgeOffsetMs:+0;-0;0} ms", steps => GameSettings.JudgeOffsetMs += steps, 10, "1", "10");
-        Add(gameplay, "表示タイミング", "Display Offset", "ノーツを描くタイミングの補正（判定は変わらない）。音より早く見えるなら +、遅く見えるなら −",
+        Add(gameplay, "表示タイミング", "ノーツを描くタイミングの補正（判定は変わらない）。音より早く見えるなら +、遅く見えるなら −",
             () => $"{GameSettings.VisualOffsetMs:+0;-0;0} ms", steps => GameSettings.VisualOffsetMs += steps, 10, "1", "10");
         gameplay.Settings.Add(new Setting
         {
             Name = "タイミング調整",
-            English = "Calibration",
             Description = "リズムに合わせてボタンを押し、判定タイミングと表示タイミングを自動で合わせる",
             GetValue = () => "測定する",
             Confirm = () => calibration.Open(lineColor),
             Hint = "ENTER / A / クリックで開始"
         });
-        Add(gameplay, "ミラー", "Mirror", "譜面の左右を反転する（次に曲を始めたときから）",
+        Add(gameplay, "ミラー", "譜面の左右を反転する（次に曲を始めたときから）",
             () => OnOff(GameSettings.Mirror), steps => GameSettings.Mirror = !GameSettings.Mirror);
-        Add(gameplay, "オートプレイ", "Auto Play", "自動でプレイする（ベストスコアには記録されない）",
+        Add(gameplay, "オートプレイ", "自動でプレイする（ベストスコアには記録されない）",
             () => OnOff(GameSettings.AutoPlay), steps => GameSettings.AutoPlay = !GameSettings.AutoPlay);
 
-        Tab audio = AddTab("オーディオ", "Audio");
-        Add(audio, "全体の音量", "Master Volume", "ゲーム全体の音量",
+        Tab audio = AddTab("オーディオ");
+        Add(audio, "全体の音量", "ゲーム全体の音量",
             () => $"{GameSettings.MasterVolumePercent}", steps => GameSettings.MasterVolumePercent += steps, 10, "1", "10");
-        Add(audio, "曲の音量", "Music Volume", "曲の音楽の音量",
+        Add(audio, "曲の音量", "曲の音楽の音量",
             () => $"{GameSettings.MusicVolumePercent}", steps => GameSettings.MusicVolumePercent += steps, 10, "1", "10");
-        Add(audio, "音声オフセット", "Audio Offset", "曲の音を鳴らすタイミングの補正。音がノーツより遅れて聞こえるなら −（次に曲を始めたときから）",
+        Add(audio, "音声オフセット", "曲の音を鳴らすタイミングの補正。音がノーツより遅れて聞こえるなら −（次に曲を始めたときから）",
             () => $"{GameSettings.AudioOffsetMs:+0;-0;0} ms", steps => GameSettings.AudioOffsetMs += steps, 10, "1", "10");
-        Add(audio, "ノーツ音", "Note Sound", "ノーツを取ったときに音を鳴らす",
+        Add(audio, "ノーツ音", "ノーツを取ったときに音を鳴らす",
             () => OnOff(GameSettings.NoteSound), steps => GameSettings.NoteSound = !GameSettings.NoteSound);
-        Add(audio, "ノーツ音の音量", "Note Sound Volume", "ノーツ音の大きさ",
+        Add(audio, "ノーツ音の音量", "ノーツ音の大きさ",
             () => $"{GameSettings.NoteSoundVolumePercent}", steps => GameSettings.NoteSoundVolumePercent += steps, 10, "1", "10");
 
-        Tab graphics = AddTab("グラフィック", "Graphics");
-        Add(graphics, "発光", "Bloom", "ノーツとレーザーの光のにじみの強さ。0 で消える",
+        Tab graphics = AddTab("グラフィック");
+        Add(graphics, "発光", "ノーツとレーザーの光のにじみの強さ。0 で消える",
             () => $"{GameSettings.BloomPercent}%", steps => GameSettings.BloomPercent += steps * 10, 5, "10", "50");
-        Add(graphics, "ステージの明るさ", "Stage Brightness", "レーンと奥の壁の明るさ",
+        Add(graphics, "ステージの明るさ", "レーンと奥の壁の明るさ",
             () => $"{GameSettings.StageBrightnessPercent}%", steps => GameSettings.StageBrightnessPercent += steps * 5, 4, "5", "20");
-        Add(graphics, "グリッド", "Grid", "ノーツと一緒に流れてくるトンネルの枠の間隔（拍）。オフで表示しない",
+        Add(graphics, "グリッド", "ノーツと一緒に流れてくるトンネルの枠の間隔（拍）。オフで表示しない",
             () => FormatGrid(GameSettings.GridBeats), steps => GameSettings.GridIntervalIndex += steps);
-        Add(graphics, "左レーザーの色", "Left Laser Color", "左スティックのレーザー・矢印ノーツ・画面左の予告の色",
+        Add(graphics, "左レーザーの色", "左スティックのレーザー・矢印ノーツ・画面左の予告の色",
             () => GameSettings.LaserColorNames[GameSettings.LeftLaserColorIndex], steps => GameSettings.LeftLaserColorIndex += steps);
-        Add(graphics, "右レーザーの色", "Right Laser Color", "右スティックのレーザー・矢印ノーツ・画面右の予告の色",
+        Add(graphics, "右レーザーの色", "右スティックのレーザー・矢印ノーツ・画面右の予告の色",
             () => GameSettings.LaserColorNames[GameSettings.RightLaserColorIndex], steps => GameSettings.RightLaserColorIndex += steps);
-        Add(graphics, "目的地の丸の濃さ", "Target Circle", "レーザーの目的地に出る丸の濃さ。小さいほど薄くなり、オフで表示しない",
+        Add(graphics, "目的地の丸の濃さ", "レーザーの目的地に出る丸の濃さ。小さいほど薄くなり、オフで表示しない",
             () => GameSettings.LaserTargetOpacityPercent > 0 ? $"{GameSettings.LaserTargetOpacityPercent}%" : "オフ",
             steps => GameSettings.LaserTargetOpacityPercent += steps * 10, 5, "10", "50");
-        Add(graphics, "FAST / SLOW", "Fast / Slow", "判定の下に、早い・遅いを表示する",
+        Add(graphics, "FAST / SLOW", "判定の下に、早い・遅いを表示する",
             () => OnOff(GameSettings.ShowFastSlow), steps => GameSettings.ShowFastSlow = !GameSettings.ShowFastSlow);
-        Add(graphics, "判定のズレ", "Timing Detail", "判定の下に、ズレを ms で表示する",
+        Add(graphics, "判定のズレ", "判定の下に、ズレを ms で表示する",
             () => OnOff(GameSettings.ShowTimingDetail), steps => GameSettings.ShowTimingDetail = !GameSettings.ShowTimingDetail);
-        Add(graphics, "画面モード", "Screen Mode", "フルスクリーンとウィンドウを切り替える（エディター上では変わらない）",
+        Add(graphics, "画面モード", "フルスクリーンとウィンドウを切り替える（エディター上では変わらない）",
             () => Screen.fullScreen ? "フルスクリーン" : "ウィンドウ", steps => Screen.fullScreen = !Screen.fullScreen);
 
-        Tab input = AddTab("入力", "Input");
-        Add(input, "スティックの角度", "Stick Angle", "スティックの向きの許容角度（±）。レーザーと矢印ノーツに使う。大きいほど斜めがずれていても取れる",
+        Tab input = AddTab("入力");
+        Add(input, "スティックの角度", "スティックの向きの許容角度（±）。レーザーと矢印ノーツに使う。大きいほど斜めがずれていても取れる",
             () => $"±{GameSettings.StickAngleDegrees}°", steps => GameSettings.StickAngleDegrees += steps, 5, "1", "5");
         input.Info = ControlsText;
 
-        Tab other = AddTab("その他", "Other");
+        Tab other = AddTab("その他");
         tabs[tabs.Count - 1].Settings.Add(new Setting
         {
             Name = "プレイヤー名",
-            English = "Player Name",
             Description = "曲中の画面上部に表示する名前。キーボードで入力するか、パッドで文字を選ぶ",
             GetValue = () => GameSettings.PlayerName,
             Confirm = () => nameEntry.Open(lineColor)
         });
-        Add(other, "テーマ", "Theme", "メニュー画面の配色。ダークは背景が黒になる",
+        Add(other, "テーマ", "メニュー画面の配色。ダークは背景が黒になる",
             () => GameSettings.DarkMode ? "ダーク" : "ライト", steps => GameSettings.DarkMode = !GameSettings.DarkMode);
     }
 
-    private Tab AddTab(string name, string english)
+    private Tab AddTab(string name)
     {
-        Tab tab = new Tab { Name = name, English = english };
+        Tab tab = new Tab { Name = name };
         tabs.Add(tab);
         return tab;
     }
 
-    private static void Add(Tab tab, string name, string english, string text, Func<string> getValue, Action<int> adjust, int bigStep = 0, string small = null, string big = null)
+    private static void Add(Tab tab, string name, string text, Func<string> getValue, Action<int> adjust, int bigStep = 0, string small = null, string big = null)
     {
         tab.Settings.Add(new Setting
         {
             Name = name,
-            English = english,
             Description = text,
             GetValue = getValue,
             Adjust = adjust,
@@ -358,7 +352,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
     private void BuildTab(Tab tab)
     {
         int index = tabs.IndexOf(tab);
-        tab.Root = UiKit.CreateRect(face, $"Tab_{tab.English}");
+        tab.Root = UiKit.CreateRect(face, $"Tab_{tab.Name}");
         tab.Root.anchorMin = new Vector2(0f, 1f);
         tab.Root.anchorMax = new Vector2(0f, 1f);
         tab.Root.pivot = Vector2.zero;
@@ -378,7 +372,6 @@ public sealed class SettingsScreenUI : MonoBehaviour
         }
 
         tab.Label = SignKit.CreateText(tab.Front.rectTransform, "Label", tab.Name, 30, TextAnchor.MiddleCenter, SignKit.Ink, true);
-        tab.EnglishLabel = SignKit.CreateText(tab.Front.rectTransform, "English", tab.English, 15, TextAnchor.MiddleCenter, SignKit.InkSoft);
 
         UiPointerRelay relay = tab.Front.gameObject.AddComponent<UiPointerRelay>();
         relay.Clicked = eventData =>
@@ -440,11 +433,8 @@ public sealed class SettingsScreenUI : MonoBehaviour
             int size = chosen ? 34 : 27;
             tab.Label.fontSize = size;
             tab.Label.color = ink;
-            UiKit.Stretch(tab.Label.rectTransform, 0f, height * 0.42f, 0f, 0f);
-            tab.Label.rectTransform.anchoredPosition += new Vector2(0f, size * SignKit.CapRaise * 0.4f - 4f);
-            tab.EnglishLabel.fontSize = chosen ? 17 : 14;
-            tab.EnglishLabel.color = UiKit.WithAlpha(ink, 0.75f);
-            UiKit.Stretch(tab.EnglishLabel.rectTransform, 0f, 8f, 0f, height * 0.62f);
+            UiKit.Stretch(tab.Label.rectTransform);
+            tab.Label.rectTransform.anchoredPosition = new Vector2(0f, size * SignKit.CapRaise * 0.4f);
         }
     }
 
@@ -502,7 +492,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
             panel.rectTransform.sizeDelta = new Vector2(content.sizeDelta.x - left, content.sizeDelta.y);
             panel.rectTransform.anchoredPosition = new Vector2(left, 0f);
 
-            Text heading = SignKit.CreateText(panel.rectTransform, "Heading", SignKit.Bilingual("操作方法", "Controls", 17), 30, TextAnchor.UpperLeft, SignKit.Ink, true);
+            Text heading = SignKit.CreateText(panel.rectTransform, "Heading", "操作方法", 30, TextAnchor.UpperLeft, SignKit.Ink, true);
             UiKit.Stretch(heading, 40f, 0f, 40f, 28f);
             Text info = SignKit.CreateText(panel.rectTransform, "Text", tab.Info, 22, TextAnchor.UpperLeft, SignKit.InkSoft);
             info.lineSpacing = 1.05f;
@@ -513,7 +503,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
     private Card BuildCard(Setting setting, int index)
     {
         Card card = new Card { Setting = setting };
-        card.Rect = UiKit.CreateRect(content, $"Card_{setting.English}");
+        card.Rect = UiKit.CreateRect(content, $"Card_{setting.Name}");
         card.Rect.anchorMin = new Vector2(0f, 1f);
         card.Rect.anchorMax = new Vector2(0f, 1f);
         card.Rect.pivot = new Vector2(0f, 1f);
@@ -544,7 +534,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
         // The name plate, a rounded box above the value as in the sketch's 速度.
         card.Plate = SignKit.CreateRoundedRect(card.Rect, "Plate", SignKit.Ink, 27f, 3f);
         UiKit.Place(card.Plate, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(380f, 56f));
-        card.PlateText = SignKit.CreateText(card.Plate.rectTransform, "Name", SignKit.Bilingual(setting.Name, setting.English, 16), 26, TextAnchor.MiddleCenter, SignKit.Ink, true);
+        card.PlateText = SignKit.CreateText(card.Plate.rectTransform, "Name", setting.Name, 26, TextAnchor.MiddleCenter, SignKit.Ink, true);
         UiKit.Stretch(card.PlateText);
         card.PlateText.rectTransform.anchoredPosition = new Vector2(0f, 26f * SignKit.CapRaise * 0.4f);
 

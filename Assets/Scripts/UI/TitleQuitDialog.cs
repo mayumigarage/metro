@@ -37,9 +37,7 @@ public sealed class TitleQuitDialog
         RoundedRectGraphic board = SignKit.CreateRoundedRect(dim.rectTransform, "Board", SignKit.Face, 18f);
         UiKit.Place(board, centre, Vector2.zero, new Vector2(820f, 360f));
         Text question = SignKit.CreateText(board.rectTransform, "Question", "ゲームを終了しますか？", 46, TextAnchor.MiddleCenter, SignKit.Ink, true);
-        UiKit.Place(question, centre, new Vector2(0f, 90f), new Vector2(780f, 70f));
-        Text english = SignKit.CreateText(board.rectTransform, "English", "Quit the game?", 26, TextAnchor.MiddleCenter, SignKit.InkSoft);
-        UiKit.Place(english, centre, new Vector2(0f, 36f), new Vector2(780f, 40f));
+        UiKit.Place(question, centre, new Vector2(0f, 70f), new Vector2(780f, 70f));
 
         string[] names = { "いいえ", "終了する" };
         for (int index = 0; index < names.Length; index++)

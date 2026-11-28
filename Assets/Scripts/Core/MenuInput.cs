@@ -23,6 +23,9 @@ public static class MenuInput
     private static bool cancel;
     private static bool pause;
     private static bool option;
+    private static bool pagePrevious;
+    private static bool pageNext;
+    private static bool toggle;
 
     public static bool Up => Get(fired[0]);
     public static bool Down => Get(fired[1]);
@@ -40,6 +43,15 @@ public static class MenuInput
 
     /// <summary>Tab, or the gamepad's north button.</summary>
     public static bool Option => Get(option);
+
+    /// <summary>Q, or the gamepad's left shoulder: the previous tab / folder grouping / sort key.</summary>
+    public static bool PagePrevious => Get(pagePrevious);
+
+    /// <summary>E, or the gamepad's right shoulder: the next tab / folder grouping / sort key.</summary>
+    public static bool PageNext => Get(pageNext);
+
+    /// <summary>R, or the gamepad's west button: turns the song order round.</summary>
+    public static bool Toggle => Get(toggle);
 
     /// <summary>Drops every press of this frame for whoever asks next.</summary>
     public static void Consume()
@@ -80,6 +92,12 @@ public static class MenuInput
             || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
         option = (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
             || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
+        pagePrevious = (keyboard != null && keyboard.qKey.wasPressedThisFrame)
+            || (gamepad != null && gamepad.leftShoulder.wasPressedThisFrame);
+        pageNext = (keyboard != null && keyboard.eKey.wasPressedThisFrame)
+            || (gamepad != null && gamepad.rightShoulder.wasPressedThisFrame);
+        toggle = (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+            || (gamepad != null && gamepad.buttonWest.wasPressedThisFrame);
     }
 
     private static bool Get(bool value)

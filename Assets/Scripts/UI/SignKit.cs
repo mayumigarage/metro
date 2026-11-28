@@ -217,15 +217,6 @@ public static class SignKit
     }
 
     /// <summary>
-    /// A sign label: Japanese name with the English one after it, smaller, as on the
-    /// selected-song sign ("ベスト  Best").
-    /// </summary>
-    public static string Bilingual(string japanese, string english, int englishSize)
-    {
-        return $"{japanese}  <size={englishSize}>{english}</size>";
-    }
-
-    /// <summary>
     /// A station-code box ("M04"): a rounded outline with centred bold text. Returns the text;
     /// the box is its parent, placed with <paramref name="size"/> at <paramref name="anchor"/>.
     /// </summary>
@@ -252,17 +243,11 @@ public static class SignKit
         return band;
     }
 
-    /// <summary>
-    /// A screen's name as signs print it: the Japanese name large, the English one under it
-    /// (as on the genre header). Placed with its top left at <paramref name="position"/>.
-    /// </summary>
-    public static void CreateHeading(Transform parent, string japanese, string english, Vector2 position, int size)
+    /// <summary>A screen's name as signs print it, large. Placed with its top left at <paramref name="position"/>.</summary>
+    public static void CreateHeading(Transform parent, string title, Vector2 position, int size)
     {
-        Vector2 topLeft = new Vector2(0f, 1f);
-        Text name = CreateText(parent, "Heading", japanese, size, TextAnchor.MiddleLeft, Ink, true);
-        UiKit.Place(name, topLeft, position, new Vector2(600f, size * 1.4f));
-        Text englishName = CreateText(parent, "HeadingEnglish", english, Mathf.RoundToInt(size * 0.46f), TextAnchor.MiddleLeft, InkSoft);
-        UiKit.Place(englishName, topLeft, position + new Vector2(3f, -size * 1.3f), new Vector2(600f, size * 0.7f));
+        Text name = CreateText(parent, "Heading", title, size, TextAnchor.MiddleLeft, Ink, true);
+        UiKit.Place(name, new Vector2(0f, 1f), position + new Vector2(0f, -size * 0.3f), new Vector2(600f, size * 1.4f));
     }
 
     /// <summary>The menus' dim over the whole screen; it takes clicks so nothing behind reacts.</summary>
