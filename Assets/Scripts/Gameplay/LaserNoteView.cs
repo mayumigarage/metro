@@ -11,7 +11,8 @@ using UnityEngine;
 /// STICK ANGLE option), and as long as that matches the laser counts as followed
 /// exactly. A stretch that holds still needs nothing. While followed the laser
 /// shows stronger, otherwise it fades; a rounded-square marker shows where it is now, with
-/// an arrow on a dark round plate beside it pointing the way the laser turns next.
+/// an arrow on a dark round plate beside it pointing the way the laser turns next, and a
+/// circle marks where the current (or coming) move ends.
 /// The path is drawn as a round glowing tube: a soft outer glow, a band shaded like a
 /// cylinder (bright middle, darker soft rims) and a hot core line.
 ///
@@ -47,6 +48,12 @@ public sealed class LaserNoteView : MonoBehaviour
     private const float TurnArrowLength = 0.36f;
     private const float TurnArrowHalfWidth = 0.27f;
     private const float TurnPlateRadius = 0.40f;
+
+    // The destination circle: outer radius (the marker fits inside it), ring width and the
+    // width of the dark edge on each side of the ring.
+    private const float DestinationRadius = 0.40f;
+    private const float DestinationRingWidth = 0.065f;
+    private const float DestinationEdgeWidth = 0.035f;
 
     // A later move counts as a turn when it points this far (degrees) off the current one.
     private const float TurnMinAngle = 15f;
@@ -229,6 +236,10 @@ public sealed class LaserNoteView : MonoBehaviour
     private FlatPart turnRim;
     private FlatPart turnOutline;
     private FlatPart turnHead;
+    private Transform destination;
+    private FlatPart destinationEdge;
+    private FlatPart destinationFill;
+    private FlatPart destinationRing;
     private float brightness = ApproachBrightness;
     private Color color;
     private Color bandFar;
@@ -343,6 +354,7 @@ public sealed class LaserNoteView : MonoBehaviour
 
         float travelTime = Mathf.Max(0.01f, travelTimeSeconds);
         UpdateMarker(songTime);
+        UpdateDestination(songTime);
         UpdateBrightness(songTime);
 
         // Only the stretch between the judgement plane (now) and the far end is drawn.
@@ -501,7 +513,52 @@ public sealed class LaserNoteView : MonoBehaviour
         turnRim?.Destroy();
         turnOutline?.Destroy();
         turnHead?.Destroy();
+        destinationEdge?.Destroy();
+        destinationFill?.Destroy();
+        destinationRing?.Destroy();
     }
+
+    /// <summary>
+    /// Where the laser is heading at <paramref name="time"/>: the end of the move it is making
+    /// (of the coming one while it holds still or has not begun), carried on through points
+    /// that keep within <see cref="TurnMinAngle"/> of that move's direction, and when it gets
+    /// there. False when the laser does not move again.
+    /// </summary>
+    public bool TryGetDestination(double time, out Vector2 value, out double arrivalTime)
+    {
+        value = Vector2.zero;
+        arrivalTime = 0d;
+        Vector2 heading = Vector2.zero;
+        for (int index = 1; index < times.Length; index++)
+        {
+            if (times[index] <= time)
+            {
+                continue;
+            }
+
+            Vector2 delta = values[index] - values[index - 1];
+            bool moves = delta.sqrMagnitude > 1e-6f;
+            if (heading == Vector2.zero)
+            {
+                if (!moves)
+                {
+                    continue;
+                }
+
+                heading = delta.normalized;
+            }
+            else if (!moves || Vector2.Angle(heading, delta) >= TurnMinAngle)
+            {
+                break;
+            }
+
+            value = values[index];
+            arrivalTime = times[index];
+        }
+
+        return heading != Vector2.zero;
+    }
+
     /// <summary>
     /// The way the laser turns next after <paramref name="time"/>: the direction of the first
     /// later move that points more than <see cref="TurnMinAngle"/> off the current one (the first
@@ -670,26 +727,76 @@ public sealed class LaserNoteView : MonoBehaviour
         // A soft halo, a crisp rounded-square ring with a rounded square inside (they pulse
         // together), a ring that ripples outward while followed, and the next-turn arrow.
         markerHalo = new FlatPart(marker, "Halo",
-            CreateRoundedShape(MarkerHalfSize * 0.6f, MarkerHalfSize * 0.6f, 1f, new[] { 0f, 0.34f }, new[] { 0.55f, 0f }), 3);
+            CreateRoundedShape(MarkerHalfSize * 0.6f, MarkerHalfSize * 0.6f, 1f, new[] { 0f, 0.34f }, new[] { 0.55f, 0f }), 6);
 
         GameObject bodyObject = new GameObject("Body");
         bodyObject.transform.SetParent(marker, false);
         markerBody = bodyObject.transform;
-        markerRing = new FlatPart(markerBody, "Ring", CreateRoundedRing(MarkerHalfSize, MarkerCornerRadius, MarkerRingWidth), 4);
+        markerRing = new FlatPart(markerBody, "Ring", CreateRoundedRing(MarkerHalfSize, MarkerCornerRadius, MarkerRingWidth), 7);
         markerDot = new FlatPart(markerBody, "Dot",
-            CreateRoundedShape(MarkerDotHalfSize, MarkerDotHalfSize * 0.45f, 1f, new[] { 0f, 0.012f }, new[] { 1f, 0f }), 5);
-        markerRipple = new FlatPart(marker, "Ripple", CreateRoundedRing(MarkerHalfSize, MarkerCornerRadius, MarkerRingWidth * 0.5f), 4);
+            CreateRoundedShape(MarkerDotHalfSize, MarkerDotHalfSize * 0.45f, 1f, new[] { 0f, 0.012f }, new[] { 1f, 0f }), 8);
+        markerRipple = new FlatPart(marker, "Ripple", CreateRoundedRing(MarkerHalfSize, MarkerCornerRadius, MarkerRingWidth * 0.5f), 7);
 
         // The arrow: plate, outline, head; the head's tip points along +x (UpdateTurnArrow turns it).
         GameObject arrowObject = new GameObject("TurnArrow");
         arrowObject.transform.SetParent(marker, false);
         turnArrow = arrowObject.transform;
         turnPlate = new FlatPart(turnArrow, "Plate",
-            CreateRoundedShape(TurnPlateRadius, TurnPlateRadius, 1f, new[] { 0f, 0.12f }, new[] { 1f, 0f }), 6);
-        turnRim = new FlatPart(turnArrow, "Rim", CreateRoundedRing(TurnPlateRadius, TurnPlateRadius, 0.03f), 7);
-        turnOutline = new FlatPart(turnArrow, "Outline", CreateArrowMesh(TurnArrowLength + 0.14f, TurnArrowHalfWidth + 0.10f, -0.04f), 7);
-        turnHead = new FlatPart(turnArrow, "Head", CreateArrowMesh(TurnArrowLength, TurnArrowHalfWidth, 0f), 8);
+            CreateRoundedShape(TurnPlateRadius, TurnPlateRadius, 1f, new[] { 0f, 0.12f }, new[] { 1f, 0f }), 9);
+        turnRim = new FlatPart(turnArrow, "Rim", CreateRoundedRing(TurnPlateRadius, TurnPlateRadius, 0.03f), 10);
+        turnOutline = new FlatPart(turnArrow, "Outline", CreateArrowMesh(TurnArrowLength + 0.14f, TurnArrowHalfWidth + 0.10f, -0.04f), 10);
+        turnHead = new FlatPart(turnArrow, "Head", CreateArrowMesh(TurnArrowLength, TurnArrowHalfWidth, 0f), 11);
         arrowObject.SetActive(false);
+        CreateDestination();
+    }
+
+    /// <summary>The destination circle: a dark edge, a faint disc and the ring, drawn under the marker.</summary>
+    private void CreateDestination()
+    {
+        GameObject destinationObject = new GameObject("Destination");
+        destinationObject.transform.SetParent(transform, false);
+        destination = destinationObject.transform;
+        destinationEdge = new FlatPart(destination, "Edge",
+            CreateRoundedRing(DestinationRadius + DestinationEdgeWidth, DestinationRadius + DestinationEdgeWidth,
+                DestinationRingWidth + DestinationEdgeWidth * 2f), 3);
+        destinationFill = new FlatPart(destination, "Fill",
+            CreateRoundedShape(DestinationRadius, DestinationRadius, 1f, new[] { -DestinationRingWidth }, new[] { 1f }), 4);
+        destinationRing = new FlatPart(destination, "Ring",
+            CreateRoundedRing(DestinationRadius, DestinationRadius, DestinationRingWidth), 5);
+        destinationObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Puts the circle on the judgement plane where the laser is heading, so the marker slides
+    /// into it; it brightens as the arrival nears and then moves on to the next destination.
+    /// The 目的地の丸の濃さ option fades it (0 hides it).
+    /// </summary>
+    private void UpdateDestination(double songTime)
+    {
+        int percent = GameSettings.LaserTargetOpacityPercent;
+        if (percent <= 0 || !TryGetDestination(songTime, out Vector2 value, out double arrivalTime))
+        {
+            destination.gameObject.SetActive(false);
+            return;
+        }
+
+        destination.position = RhythmStageView.GetLaserWorldPosition(value, 1f) + new Vector3(0f, 0f, -0.04f);
+
+        // 0 far out, 1 on arrival.
+        float nearness = Mathf.Clamp01((float)(1d - (arrivalTime - songTime) / (TurnNearSeconds * 3d)));
+        float strength = Mathf.Lerp(0.7f, 1f, nearness);
+
+        // Blending is linear, where a light ring on black looks far stronger than its alpha:
+        // converted, so each step of the option looks like an even step.
+        float opacity = Mathf.GammaToLinearSpace(percent / 100f);
+        destinationEdge.SetColor(new Color(0f, 0f, 0f, 0.85f * strength * opacity));
+        Color fill = color;
+        fill.a = Mathf.Lerp(0.08f, 0.22f, nearness) * opacity;
+        destinationFill.SetColor(fill);
+        Color ring = RhythmStageView.Boost(Color.Lerp(color, Color.white, 0.3f), Mathf.Lerp(1.1f, 1.6f, nearness));
+        ring.a = strength * opacity;
+        destinationRing.SetColor(ring);
+        destination.gameObject.SetActive(true);
     }
 
     /// <summary>Points around a rounded square centred on the origin, counter-clockwise from the right.</summary>

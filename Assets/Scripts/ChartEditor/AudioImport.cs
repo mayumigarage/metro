@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Networking;
 #if UNITY_EDITOR
@@ -43,7 +44,7 @@ public static class AudioImport
         return ImportIntoProject(sourcePath);
 #else
         string folder = Path.Combine(Application.persistentDataPath, "Audio");
-        string fileName = CopyUnique(sourcePath, folder);
+        string fileName = CopyUnique(sourcePath, folder, false);
         return FilePrefix + "Audio/" + fileName;
 #endif
     }
@@ -54,7 +55,7 @@ public static class AudioImport
         return audio != null && audio.StartsWith(FilePrefix, StringComparison.Ordinal);
     }
 
-    /// <summary>The absolute file path of a <c>file:</c> audio value, or null for anything else.</summary>
+    /// <summary>The absolute file path of a <c>file:</c> audio value, or null for anything else (or a path leading outside the persistent folder).</summary>
     public static string ResolveFilePath(string audio)
     {
         if (!IsFileAudio(audio))
@@ -62,8 +63,16 @@ public static class AudioImport
             return null;
         }
 
+        // Charts can come from other players: their values must not reach other files of this computer.
         string relative = audio.Substring(FilePrefix.Length).Replace('/', Path.DirectorySeparatorChar);
-        return Path.Combine(Application.persistentDataPath, relative);
+        if (relative.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+        {
+            return null;
+        }
+
+        string root = Path.GetFullPath(Application.persistentDataPath) + Path.DirectorySeparatorChar;
+        string path = Path.GetFullPath(Path.Combine(root, relative));
+        return path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path : null;
     }
 
     /// <summary>Remembers the clip loaded from the file of a <c>file:</c> audio value, replacing the previous one.</summary>
@@ -76,6 +85,16 @@ public static class AudioImport
         {
             // A whole decompressed song: free it once nothing (chart editor, AudioSource) holds it any more.
             Resources.UnloadUnusedAssets();
+        }
+    }
+
+    /// <summary>Drops the cached clip of a value whose file is being deleted: a later file may take the same name.</summary>
+    public static void Forget(string audio)
+    {
+        if (audio == fileClipAudio)
+        {
+            fileClipAudio = null;
+            fileClip = null;
         }
     }
 
@@ -149,7 +168,7 @@ public static class AudioImport
     private static string ImportIntoProject(string sourcePath)
     {
         string folder = Path.Combine(Application.dataPath, "Resources", "Audio");
-        string fileName = CopyUnique(sourcePath, folder);
+        string fileName = CopyUnique(sourcePath, folder, true);
 
         string assetPath = ProjectFolder + "/" + fileName;
         AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
@@ -171,9 +190,11 @@ public static class AudioImport
 
     /// <summary>
     /// Copies the file into <paramref name="folder"/> and returns its file name (with extension). A name already
-    /// taken by a different file gets a number instead of overwriting another song.
+    /// taken by a different file gets a number instead of overwriting another song. With
+    /// <paramref name="uniqueBaseName"/> (a Resources folder, whose paths have no extension) the name
+    /// without its extension counts as taken too.
     /// </summary>
-    private static string CopyUnique(string sourcePath, string folder)
+    internal static string CopyUnique(string sourcePath, string folder, bool uniqueBaseName)
     {
         Directory.CreateDirectory(folder);
 
@@ -182,7 +203,14 @@ public static class AudioImport
         string fileName = baseName + extension;
         string destination = Path.Combine(folder, fileName);
 
-        for (int n = 2; File.Exists(destination) && !SameContent(sourcePath, destination); n++)
+        bool TakenByOtherType(string name) => uniqueBaseName && Directory.GetFiles(folder).Any(path =>
+        {
+            string other = Path.GetExtension(path).ToLowerInvariant();
+            return other != ".meta" && other != extension
+                && string.Equals(Path.GetFileNameWithoutExtension(path), Path.GetFileNameWithoutExtension(name), StringComparison.OrdinalIgnoreCase);
+        });
+
+        for (int n = 2; (File.Exists(destination) && !SameContent(sourcePath, destination)) || TakenByOtherType(fileName); n++)
         {
             fileName = $"{baseName}_{n}{extension}";
             destination = Path.Combine(folder, fileName);

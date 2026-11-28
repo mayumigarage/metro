@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -10,7 +11,7 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class GenreSelectUI : MonoBehaviour
 {
-    private const string Footer = "← →  SELECT          ENTER / A  DECIDE          ESC / B  TITLE";
+    private const string Footer = "← →  SELECT          ENTER / A  DECIDE          ESC / B  TITLE          I  IMPORT";
     private const float BadgeDiameter = 250f;
     private const float BadgeSpacing = 380f;
     private const float BadgeY = -110f;
@@ -34,6 +35,8 @@ public sealed class GenreSelectUI : MonoBehaviour
     private int selected;
     private float shownAt;
     private float messageUntil;
+    private bool importRequested;
+    private int ignoreInputUntilFrame;
 
     public CanvasGroup Group { get; private set; }
     public SongGenre Selected => folders[selected].Genre;
@@ -98,6 +101,32 @@ public sealed class GenreSelectUI : MonoBehaviour
 
         Text footer = SignKit.CreateText(root, "Footer", Footer, 24, TextAnchor.MiddleCenter, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 34f));
+
+        BuildImportButton(root);
+    }
+
+    /// <summary>The "+ IMPORT" plate in the bottom right corner: add another player's chart.</summary>
+    private void BuildImportButton(RectTransform root)
+    {
+        RectTransform button = UiKit.CreateRect(root, "Import");
+        UiKit.Place(button, new Vector2(1f, 0f), new Vector2(-64f, 52f), new Vector2(210f, 72f));
+
+        RoundedRectGraphic plate = SignKit.CreateRoundedRect(button, "Plate", SignKit.Face, 12f);
+        UiKit.Stretch(plate);
+        RoundedRectGraphic border = SignKit.CreateRoundedRect(button, "Border", SignKit.Ink, 12f, 5f);
+        UiKit.Stretch(border);
+        SignKit.AddRelay(plate).Clicked = eventData =>
+        {
+            if (eventData.button == UnityEngine.EventSystems.PointerEventData.InputButton.Left)
+            {
+                // Opened from Update: the file dialog blocks, and must not do so inside the click event.
+                importRequested = true;
+            }
+        };
+
+        Text label = SignKit.CreateText(button, "Label", "+ IMPORT", 34, TextAnchor.MiddleCenter, SignKit.Ink, true);
+        UiKit.Stretch(label);
+        label.rectTransform.anchoredPosition = new Vector2(0f, 34 * SignKit.CapRaise);
     }
 
     public void Show(SongGenre genre)
@@ -148,8 +177,23 @@ public sealed class GenreSelectUI : MonoBehaviour
             folder.Badge.SetHalo(isSelected && folder.SongCount > 0 ? 0.35f + 0.35f * pulse : 0f);
         }
 
-        if (flow.IsBusy || age < 0.15f)
+        if (flow.IsBusy || age < 0.15f || flow.CurrentState != GameFlow.State.GenreSelect)
         {
+            importRequested = false;
+            return;
+        }
+
+        // The key that closed the import's dialogs must not act on the screen too.
+        if (Time.frameCount < ignoreInputUntilFrame)
+        {
+            return;
+        }
+
+        if (importRequested || (Keyboard.current != null && Keyboard.current.iKey.wasPressedThisFrame))
+        {
+            importRequested = false;
+            flow.ImportCharts();
+            ignoreInputUntilFrame = Time.frameCount + 3;
             return;
         }
 

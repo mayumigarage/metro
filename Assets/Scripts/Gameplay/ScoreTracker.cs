@@ -103,6 +103,15 @@ public sealed class ScoreTracker : MonoBehaviour
         return true;
     }
 
+    /// <summary>Drops the saved best of a chart that was deleted.</summary>
+    public static void DeleteBest(string songId)
+    {
+        if (!string.IsNullOrEmpty(songId))
+        {
+            PlayerPrefs.DeleteKey(BestPrefix + songId);
+        }
+    }
+
     private void OnEnable()
     {
         if (judgeSystem == null)

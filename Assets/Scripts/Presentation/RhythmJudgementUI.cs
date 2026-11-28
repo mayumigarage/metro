@@ -320,10 +320,10 @@ public sealed class RhythmJudgementUI : MonoBehaviour
             return null;
         }
 
-        Texture2D art = Resources.Load<Texture2D>(song.jacket);
+        Texture2D art = ChartJacket.Load(song.jacket);
         if (art == null)
         {
-            Debug.LogWarning($"Chart '{song.id}': cover art 'Resources/{song.jacket}' not found; showing the station badge.", this);
+            Debug.LogWarning($"Chart '{song.id}': cover art '{song.jacket}' not found; showing the station badge.", this);
         }
 
         return art;

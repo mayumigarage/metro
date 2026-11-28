@@ -31,6 +31,11 @@ public static class ChartJsonWriter
             json.Append("  \"difficulty\": ").Append(chart.difficulty.ToString(CultureInfo.InvariantCulture)).Append(",\n");
         }
 
+        if (!string.IsNullOrEmpty(chart.genre))
+        {
+            json.Append("  \"genre\": ").Append(Quote(chart.genre)).Append(",\n");
+        }
+
         if (!string.IsNullOrEmpty(chart.audio))
         {
             json.Append("  \"audio\": ").Append(Quote(chart.audio)).Append(",\n");
@@ -39,6 +44,16 @@ public static class ChartJsonWriter
         if (chart.audioOffset != 0d)
         {
             json.Append("  \"audioOffset\": ").Append(Time(chart.audioOffset)).Append(",\n");
+        }
+
+        if (chart.previewStart > 0d)
+        {
+            json.Append("  \"previewStart\": ").Append(Time(chart.previewStart)).Append(",\n");
+        }
+
+        if (chart.previewDuration > 0d)
+        {
+            json.Append("  \"previewDuration\": ").Append(Time(chart.previewDuration)).Append(",\n");
         }
 
         if (!string.IsNullOrEmpty(chart.jacket))

@@ -163,6 +163,20 @@ public static class NativeDialogs
         return ShowMessage(title, text, 0x3 | 0x20);
     }
 
+    /// <summary>OK / Cancel for something destructive: Cancel is the default button.</summary>
+    public static bool ConfirmDelete(string title, string text)
+    {
+        // MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2
+        return ShowMessage(title, text, 0x1 | 0x30 | 0x100) == Answer.Yes;
+    }
+
+    /// <summary>Yes / No / Cancel for something destructive: Cancel is the default button.</summary>
+    public static Answer AskDelete(string title, string text)
+    {
+        // MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3
+        return ShowMessage(title, text, 0x3 | 0x30 | 0x200);
+    }
+
     public static void Notify(string title, string text)
     {
         // MB_OK | MB_ICONINFORMATION

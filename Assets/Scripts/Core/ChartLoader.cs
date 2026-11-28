@@ -132,6 +132,14 @@ public sealed class SongChartData
     /// <summary>Seconds the music is shifted later on the song clock (negative = earlier): the clip's own time 0 sits at this song time.</summary>
     public double audioOffset;
 
+    /// <summary>
+    /// Song time where the song select's preview (<see cref="SongPreviewPlayer"/>) starts. 0 / omitted = chosen from the music's length.
+    /// </summary>
+    public double previewStart;
+
+    /// <summary>Seconds the preview plays before it loops. 0 / omitted = <see cref="SongPreviewPlayer.DefaultDurationSeconds"/>.</summary>
+    public double previewDuration;
+
     /// <summary>Optional cover art (表紙): path of a Texture2D under a Resources folder, without extension.</summary>
     public string jacket;
 
@@ -485,6 +493,8 @@ public sealed class ChartLoader : MonoBehaviour
             genre = source.genre,
             audio = source.audio,
             audioOffset = source.audioOffset,
+            previewStart = source.previewStart,
+            previewDuration = source.previewDuration,
             jacket = source.jacket,
             guides = source.guides,
             notes = new TapNoteData[source.notes.Length],

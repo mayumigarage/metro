@@ -112,6 +112,9 @@ public sealed class SettingsScreenUI : MonoBehaviour
 
     public bool IsOpen => gameObject.activeSelf;
 
+    /// <summary>The timing adjustment is up.</summary>
+    public bool IsCalibrating => IsOpen && calibration.IsOpen;
+
     /// <summary>The tab and the card in view, kept when the menus are rebuilt for a theme change.</summary>
     public int CurrentTab => tabIndex;
     public int SelectedCard => selected;
@@ -284,6 +287,9 @@ public sealed class SettingsScreenUI : MonoBehaviour
             () => GameSettings.LaserColorNames[GameSettings.LeftLaserColorIndex], steps => GameSettings.LeftLaserColorIndex += steps);
         Add(graphics, "右レーザーの色", "Right Laser Color", "右スティックのレーザー・矢印ノーツ・画面右の予告の色",
             () => GameSettings.LaserColorNames[GameSettings.RightLaserColorIndex], steps => GameSettings.RightLaserColorIndex += steps);
+        Add(graphics, "目的地の丸の濃さ", "Target Circle", "レーザーの目的地に出る丸の濃さ。小さいほど薄くなり、オフで表示しない",
+            () => GameSettings.LaserTargetOpacityPercent > 0 ? $"{GameSettings.LaserTargetOpacityPercent}%" : "オフ",
+            steps => GameSettings.LaserTargetOpacityPercent += steps * 10, 5, "10", "50");
         Add(graphics, "FAST / SLOW", "Fast / Slow", "判定の下に、早い・遅いを表示する",
             () => OnOff(GameSettings.ShowFastSlow), steps => GameSettings.ShowFastSlow = !GameSettings.ShowFastSlow);
         Add(graphics, "判定のズレ", "Timing Detail", "判定の下に、ズレを ms で表示する",

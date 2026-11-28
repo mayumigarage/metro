@@ -154,7 +154,7 @@ public sealed class SongIntroUI : MonoBehaviour
         artistText.text = string.IsNullOrWhiteSpace(song.artist) ? string.Empty : song.artist;
         titleText.text = song.title;
 
-        Texture2D art = string.IsNullOrWhiteSpace(song.jacket) ? null : Resources.Load<Texture2D>(song.jacket);
+        Texture2D art = ChartJacket.Load(song.jacket);
         bool hasCover = art != null;
         cover.gameObject.SetActive(hasCover);
         stationBadge.gameObject.SetActive(!hasCover);

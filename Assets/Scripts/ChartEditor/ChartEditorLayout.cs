@@ -127,7 +127,10 @@ public sealed partial class ChartEditorScreen
     private sealed class Dialog
     {
         public string Title;
+        /// <summary>Where it is on screen, already scaled by <see cref="dialogScale"/>.</summary>
         public Rect Rect;
+        /// <summary>Its size at 100 %; set from <see cref="Rect"/> when the dialogs are made.</summary>
+        public Vector2 Size;
         public bool Open;
         public Vector2 Scroll;
         public Action Body;
@@ -151,6 +154,12 @@ public sealed partial class ChartEditorScreen
     [NonSerialized] private string renameArtist = string.Empty;
     [NonSerialized] private readonly List<Dialog> dialogs = new List<Dialog>();
     [NonSerialized] private Vector2 dialogDragOffset;
+
+    // Size of the floating dialogs (譜面情報, 再生設定, …): their whole contents are drawn scaled.
+    private const float MinDialogScale = 0.75f;
+    private const float MaxDialogScale = 2f;
+    private const float DialogScaleStep = 0.25f;
+    private float dialogScale = 1f;
 
     private float PlayheadLift => Mathf.Max((timelineHeight - HeaderHeight) * 0.2f, showLaserView ? laserViewHeight + 30f : 0f);
 
@@ -211,6 +220,7 @@ public sealed partial class ChartEditorScreen
         tool = (Tool)Mathf.Clamp(PlayerPrefs.GetInt("ChartEditor.Tool", (int)Tool.Tap), 0, Tools.Length - 1);
         editView3D = PlayerPrefs.GetInt("ChartEditor.EditView3D", 0) == 1;
         workPlane = (WorkPlane)Mathf.Clamp(PlayerPrefs.GetInt("ChartEditor.WorkPlane3D", 0), 0, 3);
+        musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("ChartEditor.MusicVolume", 0.8f));
         clapEnabled = PlayerPrefs.GetInt("ChartEditor.NoteSound", 1) == 1;
         clapVolume = PlayerPrefs.GetFloat("ChartEditor.NoteSoundVolume", 0.6f);
         metronomeEnabled = PlayerPrefs.GetInt("ChartEditor.Metronome", 0) == 1;
@@ -219,6 +229,7 @@ public sealed partial class ChartEditorScreen
         guideVolume = PlayerPrefs.GetFloat("ChartEditor.GuideVolume", 0.8f);
         guideSensitivity = PlayerPrefs.GetInt("ChartEditor.GuideSensitivity", 5);
         guideSnap = PlayerPrefs.GetInt("ChartEditor.GuideSnap", 4);
+        dialogScale = Mathf.Clamp(PlayerPrefs.GetFloat("ChartEditor.DialogScale", 1f), MinDialogScale, MaxDialogScale);
         ApplyGuidePreview();
     }
 
@@ -232,6 +243,7 @@ public sealed partial class ChartEditorScreen
         PlayerPrefs.SetInt("ChartEditor.Tool", (int)tool);
         PlayerPrefs.SetInt("ChartEditor.EditView3D", editView3D ? 1 : 0);
         PlayerPrefs.SetInt("ChartEditor.WorkPlane3D", (int)workPlane);
+        PlayerPrefs.SetFloat("ChartEditor.MusicVolume", musicVolume);
         PlayerPrefs.SetInt("ChartEditor.NoteSound", clapEnabled ? 1 : 0);
         PlayerPrefs.SetFloat("ChartEditor.NoteSoundVolume", clapVolume);
         PlayerPrefs.SetInt("ChartEditor.Metronome", metronomeEnabled ? 1 : 0);
@@ -240,7 +252,13 @@ public sealed partial class ChartEditorScreen
         PlayerPrefs.SetFloat("ChartEditor.GuideVolume", guideVolume);
         PlayerPrefs.SetInt("ChartEditor.GuideSensitivity", guideSensitivity);
         PlayerPrefs.SetInt("ChartEditor.GuideSnap", guideSnap);
+        PlayerPrefs.SetFloat("ChartEditor.DialogScale", dialogScale);
         ApplyGuidePreview();
+        if (flow != null)
+        {
+            // A running game preview takes the new music volume at once.
+            flow.ApplyAudioSettings();
+        }
     }
 
     private void ToggleNoteSound()
@@ -448,24 +466,31 @@ public sealed partial class ChartEditorScreen
             return;
         }
 
-        infoDialog = new Dialog { Title = "譜面情報", Rect = new Rect(120f, 60f, 460f, 760f), Body = DrawInfoDialog };
+        infoDialog = new Dialog { Title = "譜面情報", Rect = new Rect(120f, 60f, 460f, 860f), Body = DrawInfoDialog };
         playDialog = new Dialog { Title = "再生設定", Rect = new Rect(160f, 120f, 320f, 290f), Body = DrawPlayDialog };
         helpDialog = new Dialog { Title = "操作一覧", Rect = new Rect(200f, 110f, 560f, 470f), Body = DrawHelpDialog };
         renameDialog = new Dialog { Title = "譜面名・アーティスト", Rect = new Rect(220f, 140f, 380f, 200f), Body = DrawRenameDialog };
         guideDialog = new Dialog { Title = "ガイド拍の生成", Rect = new Rect(260f, 140f, 380f, 270f), Body = DrawGuideDialog };
         generateDialog = new Dialog { Title = "自動生成（下書き）", Rect = new Rect(240f, 120f, 380f, 440f), Body = DrawGenerateDialog };
+        difficultyDialog = new Dialog { Title = "難易度違いを作る", Rect = new Rect(250f, 130f, 420f, 370f), Body = DrawDifficultyDialog };
         dialogs.Clear();
+        dialogs.Add(difficultyDialog);
         dialogs.Add(generateDialog);
         dialogs.Add(guideDialog);
         dialogs.Add(renameDialog);
         dialogs.Add(infoDialog);
         dialogs.Add(playDialog);
         dialogs.Add(helpDialog);
+        foreach (Dialog dialog in dialogs)
+        {
+            dialog.Size = dialog.Rect.size;
+        }
 
         List<MenuEntry> chartMenu = new List<MenuEntry>
         {
             Item("譜面情報…", "I", () => infoDialog.Open = !infoDialog.Open, null, () => infoDialog.Open),
             Item("自動生成…", string.Empty, OpenGenerateDialog),
+            Item("難易度違いを作る…", string.Empty, OpenDifficultyDialog),
             Item("ガイド拍を生成…", string.Empty, () => guideDialog.Open = true),
             Item("ガイド拍を消去", string.Empty, ClearGuides, () => Chart.guides.Length > 0),
             Separator,
@@ -474,6 +499,7 @@ public sealed partial class ChartEditorScreen
                 double cursor = cursorTime;
                 Modify("Set offset", () => Chart.offset = Math.Round(cursor * 10000d) / 10000d);
             }),
+            Item("試聴の開始を再生位置にする", string.Empty, SetPreviewStartToCursor),
             Item("音源ファイルを取り込む…", string.Empty, ImportAudio),
             Item("波形から開始位置を自動調整", string.Empty, AutoAlignAudio, () => waveform != null)
         };
@@ -496,6 +522,9 @@ public sealed partial class ChartEditorScreen
                     Item("保存", "Ctrl+S", Save),
                     Item("名前を変更…", "F2", OpenRename),
                     Item("書き出し…", string.Empty, ExportChart),
+                    Separator,
+                    Item("譜面を読み込む（インポート）…", string.Empty, ImportPackage),
+                    Item("配布用パッケージを書き出し…", string.Empty, ExportPackage),
                     Separator,
                     Item("タイトルへ戻る", string.Empty, ExitToTitle)
                 }
@@ -564,7 +593,11 @@ public sealed partial class ChartEditorScreen
                     Item("グリッドに吸着", "G", () => snapEnabled = !snapEnabled, null, () => snapEnabled),
                     Separator,
                     Item("先頭へ", "Home", GoToStart),
-                    Item("再生位置を表示", string.Empty, FollowCursor)
+                    Item("再生位置を表示", string.Empty, FollowCursor),
+                    Separator,
+                    Item("ダイアログを大きく（譜面情報など）", string.Empty, () => StepDialogScale(1), () => dialogScale < MaxDialogScale - 0.001f),
+                    Item("ダイアログを小さく", string.Empty, () => StepDialogScale(-1), () => dialogScale > MinDialogScale + 0.001f),
+                    Item("ダイアログを標準の大きさに", string.Empty, () => SetDialogScale(1f), null, () => Mathf.Approximately(dialogScale, 1f))
                 }
             },
             new MenuDef
@@ -577,6 +610,7 @@ public sealed partial class ChartEditorScreen
                     Item("最初からプレビュー", "R", PreviewFromStart),
                     Item("全画面でプレビュー", "Shift+P", PreviewInGame),
                     Item("先頭から再生", string.Empty, () => PlayFrom(0d)),
+                    Item("曲選択の試聴を再生 / 停止", string.Empty, ToggleAudition, null, () => auditioning),
                     Separator,
                     Item("音楽を鳴らす", string.Empty, () => musicEnabled = !musicEnabled, null, () => musicEnabled),
                     Item("ノーツ音を鳴らす", string.Empty, ToggleNoteSound, null, () => clapEnabled),
@@ -2071,22 +2105,50 @@ public sealed partial class ChartEditorScreen
         }
     }
 
+    private void StepDialogScale(int steps)
+    {
+        SetDialogScale(dialogScale + steps * DialogScaleStep);
+    }
+
+    private void SetDialogScale(float scale)
+    {
+        scale = Mathf.Clamp(Mathf.Round(scale / DialogScaleStep) * DialogScaleStep, MinDialogScale, MaxDialogScale);
+        if (Mathf.Approximately(scale, dialogScale))
+        {
+            return;
+        }
+
+        dialogScale = scale;
+        SaveLayout();
+        Notify($"ダイアログの大きさ {Mathf.RoundToInt(scale * 100f)}%");
+        Repaint();
+    }
+
+    /// <summary>
+    /// A floating dialog. <see cref="Dialog.Rect"/> is its place on screen at the current
+    /// <see cref="dialogScale"/>; the title bar and the body are drawn at 100 % under a scaling
+    /// <see cref="GUI.matrix"/> (IMGUI maps the mouse through it), so everything in it grows alike.
+    /// </summary>
     private void DrawDialog(Dialog dialog, Event current)
     {
         int controlId = GUIUtility.GetControlID(FocusType.Passive);
+        float scale = dialogScale;
         Rect rect = dialog.Rect;
-        rect.width = Mathf.Min(rect.width, Screen.width - 8f);
-        rect.height = Mathf.Min(rect.height, Screen.height - MenuBarHeight - 8f);
-        rect.x = Mathf.Clamp(rect.x, 0f, Screen.width - rect.width);
-        rect.y = Mathf.Clamp(rect.y, MenuBarHeight, Screen.height - rect.height);
+        rect.width = Mathf.Min(dialog.Size.x * scale, Screen.width - 8f);
+        rect.height = Mathf.Min(dialog.Size.y * scale, Screen.height - MenuBarHeight - 8f);
+        rect.x = Mathf.Clamp(rect.x, 0f, Mathf.Max(0f, Screen.width - rect.width));
+        rect.y = Mathf.Clamp(rect.y, MenuBarHeight, Mathf.Max(MenuBarHeight, Screen.height - rect.height));
         dialog.Rect = rect;
 
-        Rect title = new Rect(rect.x, rect.y, rect.width, 26f);
-        Rect close = new Rect(title.xMax - 26f, title.y + 3f, 22f, 20f);
+        // Screen-space parts of the title bar, for dragging (handled before the matrix is set).
+        const float TitleHeight = 26f;
+        const float ButtonWidth = 22f;
+        Rect title = new Rect(rect.x, rect.y, rect.width, TitleHeight * scale);
+        Rect buttons = new Rect(title.xMax - (ButtonWidth * 3f + 10f) * scale, title.y, (ButtonWidth * 3f + 10f) * scale, title.height);
         switch (current.GetTypeForControl(controlId))
         {
             case EventType.MouseDown:
-                if (current.button == 0 && GUI.enabled && title.Contains(current.mousePosition) && !close.Contains(current.mousePosition))
+                if (current.button == 0 && GUI.enabled && title.Contains(current.mousePosition) && !buttons.Contains(current.mousePosition))
                 {
                     GUIUtility.hotControl = controlId;
                     dialogDragOffset = current.mousePosition - rect.position;
@@ -2113,16 +2175,42 @@ public sealed partial class ChartEditorScreen
         }
 
         EditorGUI.DrawRect(new Rect(rect.x + 4f, rect.y + 4f, rect.width, rect.height), new Color(0f, 0f, 0f, 0.35f));
-        EditorGUI.DrawRect(rect, new Color(0.17f, 0.17f, 0.19f));
-        EditorGUI.DrawRect(title, new Color(0.22f, 0.22f, 0.25f));
-        DrawOutline(rect, new Color(1f, 1f, 1f, 0.2f), 1f);
-        GUI.Label(new Rect(title.x + 10f, title.y + 4f, title.width - 40f, title.height - 6f), dialog.Title, EditorStyles.miniBoldLabel);
+
+        // From here on in the dialog's own 100 % coordinates, origin at its top left.
+        Matrix4x4 previousMatrix = GUI.matrix;
+        GUI.matrix = previousMatrix * Matrix4x4.TRS(new Vector3(rect.x, rect.y, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
+        Rect local = new Rect(0f, 0f, rect.width / scale, rect.height / scale);
+        Rect localTitle = new Rect(0f, 0f, local.width, TitleHeight);
+        Rect close = new Rect(localTitle.xMax - 26f, 3f, ButtonWidth, 20f);
+        Rect larger = new Rect(close.x - ButtonWidth - 4f, 3f, ButtonWidth, 20f);
+        Rect smaller = new Rect(larger.x - ButtonWidth - 2f, 3f, ButtonWidth, 20f);
+
+        EditorGUI.DrawRect(local, new Color(0.17f, 0.17f, 0.19f));
+        EditorGUI.DrawRect(localTitle, new Color(0.22f, 0.22f, 0.25f));
+        DrawOutline(local, new Color(1f, 1f, 1f, 0.2f), 1f);
+        GUI.Label(new Rect(10f, 4f, Mathf.Max(0f, smaller.x - 14f), TitleHeight - 6f), dialog.Title, EditorStyles.miniBoldLabel);
+        using (new EditorGUI.DisabledScope(dialogScale <= MinDialogScale + 0.001f))
+        {
+            if (GUI.Button(smaller, new GUIContent("−", "ダイアログを小さく"), EditorStyles.miniButton))
+            {
+                Defer(() => StepDialogScale(-1));
+            }
+        }
+
+        using (new EditorGUI.DisabledScope(dialogScale >= MaxDialogScale - 0.001f))
+        {
+            if (GUI.Button(larger, new GUIContent("+", "ダイアログを大きく"), EditorStyles.miniButton))
+            {
+                Defer(() => StepDialogScale(1));
+            }
+        }
+
         if (GUI.Button(close, "×", EditorStyles.miniButton))
         {
             Defer(() => dialog.Open = false);
         }
 
-        GUILayout.BeginArea(new Rect(rect.x + 8f, title.yMax + 6f, rect.width - 14f, rect.height - title.height - 10f));
+        GUILayout.BeginArea(new Rect(8f, localTitle.yMax + 6f, local.width - 14f, local.height - TitleHeight - 10f));
         dialog.Scroll = GUILayout.BeginScrollView(dialog.Scroll, false, false);
         float labelWidth = EditorGUIUtility.labelWidth;
         EditorGUIUtility.labelWidth = 92f;
@@ -2130,6 +2218,7 @@ public sealed partial class ChartEditorScreen
         EditorGUIUtility.labelWidth = labelWidth;
         GUILayout.EndScrollView();
         GUILayout.EndArea();
+        GUI.matrix = previousMatrix;
     }
 
     private void OpenRename()

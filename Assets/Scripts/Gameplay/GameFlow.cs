@@ -30,6 +30,9 @@ public sealed class GameFlow : MonoBehaviour
     }
 
     private const float FlightSeconds = 0.6f;
+    // How long a station has to stay in view before its preview starts.
+    private const float PreviewDelaySeconds = 0.35f;
+    private const float AuditionDelaySeconds = 0.05f;
 
     [Tooltip("曲開始前の待ち時間（秒）。この間にノーツが奥から流れてくる。")]
     [SerializeField] private float leadInSeconds = 2f;
@@ -47,6 +50,7 @@ public sealed class GameFlow : MonoBehaviour
     private RhythmJudgementUI hud;
     private LaneComboView laneCombo;
     private LaneJudgementView laneJudgement;
+    private SongPreviewPlayer songPreview;
     private RectTransform menuRoot;
     private TitleScreenUI title;
     private GenreSelectUI genreSelect;
@@ -113,6 +117,7 @@ public sealed class GameFlow : MonoBehaviour
         laneCombo = GetOrAdd<LaneComboView>();
         laneJudgement = GetOrAdd<LaneJudgementView>();
         GetOrAdd<NoteSoundPlayer>();
+        songPreview = GetOrAdd<SongPreviewPlayer>();
         GetOrAdd<GuideBeatView>();
 
         // The clock waits for a song to be chosen instead of starting with the scene.
@@ -126,11 +131,16 @@ public sealed class GameFlow : MonoBehaviour
         GameSettings.Changed -= ApplyAudioSettings;
     }
 
-    /// <summary>The audio tab's volumes: every sound (AudioListener) and the song's music.</summary>
-    private void ApplyAudioSettings()
+    /// <summary>
+    /// The audio tab's volumes: every sound (AudioListener) and the song's music. The chart
+    /// editor's previews (sidebar and full screen) play the music at the editor's own 音量
+    /// instead, the same as its Space playback. The editor calls this when that volume changes.
+    /// </summary>
+    public void ApplyAudioSettings()
     {
         AudioListener.volume = GameSettings.MasterVolumePercent / 100f;
-        songClock.SetMusicVolume(GameSettings.MusicVolumePercent / 100f);
+        bool editorPreview = (embeddedPreview || previewFromEditor) && chartEditor != null;
+        songClock.SetMusicVolume(editorPreview ? chartEditor.AuditionVolume : GameSettings.MusicVolumePercent / 100f);
     }
 
     private void Start()
@@ -200,16 +210,20 @@ public sealed class GameFlow : MonoBehaviour
         if (!previewCloseKeyArmed)
         {
             previewCloseKeyArmed = Time.unscaledTime >= previewOpenedAt + 0.15f
-                && !keyboard.pKey.isPressed && !keyboard.pKey.wasReleasedThisFrame;
+                && !keyboard.pKey.isPressed && !keyboard.pKey.wasReleasedThisFrame
+                && !keyboard.spaceKey.isPressed && !keyboard.spaceKey.wasReleasedThisFrame;
             return false;
         }
 
-        if (keyboard.pKey.wasPressedThisFrame)
+        // Space stops it too, like in the editor, but only while the song runs:
+        // on the pause menu and the result Space is a menu key.
+        bool spaceStops = CurrentState == State.Playing || CurrentState == State.Resuming;
+        if (keyboard.pKey.wasPressedThisFrame || spaceStops && keyboard.spaceKey.wasPressedThisFrame)
         {
             previewCloseKeyDown = true;
         }
 
-        if (!previewCloseKeyDown || !keyboard.pKey.wasReleasedThisFrame)
+        if (!previewCloseKeyDown || !keyboard.pKey.wasReleasedThisFrame && !keyboard.spaceKey.wasReleasedThisFrame)
         {
             return false;
         }
@@ -303,6 +317,7 @@ public sealed class GameFlow : MonoBehaviour
 
         StopEmbeddedPreview();
         embeddedPreview = true;
+        ApplyAudioSettings();
         autoPlayBeforePreview = GameSettings.AutoPlay;
         GameSettings.AutoPlay = true;
         previewChart = source;
@@ -321,6 +336,7 @@ public sealed class GameFlow : MonoBehaviour
         embeddedPreview = false;
         previewChart = null;
         GameSettings.AutoPlay = autoPlayBeforePreview;
+        ApplyAudioSettings();
         StopSongAndHideGame();
     }
 
@@ -336,6 +352,7 @@ public sealed class GameFlow : MonoBehaviour
         SetGameViewport(FullViewport);
         chartEditor.enabled = false;
         previewFromEditor = true;
+        ApplyAudioSettings();
         previewCloseKeyArmed = false;
         previewOpenedAt = Time.unscaledTime;
         StartPreview(source, fromSongTime);
@@ -344,6 +361,7 @@ public sealed class GameFlow : MonoBehaviour
     private void ReturnToEditor()
     {
         previewFromEditor = false;
+        ApplyAudioSettings();
         previewChart = null;
         StopSongAndHideGame();
         HideMenuScreens();
@@ -361,6 +379,88 @@ public sealed class GameFlow : MonoBehaviour
         genreSelect.Hide();
         title.ShowModes(TitleMode.Solo);
         CurrentState = State.Title;
+    }
+
+    /// <summary>Genre select's IMPORT: reads another player's chart and shows the genre it went to.</summary>
+    public void ImportCharts()
+    {
+        if (CurrentState != State.GenreSelect || IsBusy)
+        {
+            return;
+        }
+
+        ChartPackage.ImportResult imported = ChartPackage.ImportInteractive();
+        MenuInput.Consume();
+        if (imported == null)
+        {
+            return;
+        }
+
+        // The new charts join the library; the indices may have moved.
+        chartLoader.LoadLibrary();
+        chartLoader.Select(0, false);
+        browsedSong = -1;
+        genre = imported.Genre ?? genre;
+        genreSelect.Show(genre);
+    }
+
+    /// <summary>
+    /// Song select's DELETE: removes the selected chart, or the song's imported difficulties, after
+    /// asking. Only imported charts can go (<see cref="ImportedCharts"/>).
+    /// </summary>
+    public void DeleteSelectedSong()
+    {
+        if (CurrentState != State.SongSelect || IsBusy)
+        {
+            return;
+        }
+
+        int index = songSelect.SelectedSongIndex;
+        if (index < 0 || !ImportedCharts.Contains(chartLoader.Songs[index].id))
+        {
+            return;
+        }
+
+        List<List<int>> groups = chartLoader.GetSongGroups(genre);
+        int station = groups.FindIndex(group => group.Contains(index));
+        List<SongChartData> song = groups[station].ConvertAll(other => chartLoader.Songs[other]);
+        List<SongChartData> doomed = ImportedCharts.AskWhatToDelete(chartLoader.Songs[index], song.FindAll(chart => ImportedCharts.Contains(chart.id)));
+        MenuInput.Consume();
+        if (doomed == null)
+        {
+            return;
+        }
+
+        // Stay on this song if a difficulty of it is left, else on the station next to it.
+        SongChartData stay = song.Find(chart => !doomed.Contains(chart));
+        if (stay == null && groups.Count > 1)
+        {
+            stay = chartLoader.Songs[groups[station + 1 < groups.Count ? station + 1 : station - 1][0]];
+        }
+
+        songPreview.Silence();
+        try
+        {
+            ImportedCharts.Delete(doomed);
+        }
+        catch (Exception exception) when (ChartPackage.IsFileError(exception))
+        {
+            Debug.LogWarning($"Chart could not be deleted: {exception.Message}", this);
+            NativeDialogs.Notify("削除できませんでした", exception.Message);
+        }
+
+        chartLoader.LoadLibrary();
+        chartLoader.Select(0, false);
+        browsedSong = stay != null ? FindSong(stay.id) : -1;
+        if (chartLoader.GetSongIndices(genre).Count == 0)
+        {
+            songSelect.Hide();
+            genreSelect.Show(genre);
+            CurrentState = State.GenreSelect;
+            return;
+        }
+
+        songSelect.Show(genre, browsedSong);
     }
 
     /// <summary>Genre select → song select: the folder's badge flies onto its line.</summary>
@@ -812,6 +912,28 @@ public sealed class GameFlow : MonoBehaviour
         // The settings button: on the menu screens while nothing else has the screen, but not on
         // the title (its logo and the ソロ / マルチ mode select) or the result. Tab / Y still opens them there.
         settingsButton.gameObject.SetActive(CanOpenSettings && !IsBusy && CurrentState != State.Title && CurrentState != State.Result);
+
+        UpdateSongPreview();
+    }
+
+    /// <summary>The song in view loops its preview; the chart editor asks for its own audition.</summary>
+    private void UpdateSongPreview()
+    {
+        // The timing adjustment is done by ear, to clicks alone.
+        if (options.IsCalibrating)
+        {
+            songPreview.Silence();
+            return;
+        }
+
+        if (CurrentState == State.ChartEditor)
+        {
+            songPreview.Request(chartEditor.AuditionChart, chartEditor.AuditionVolume, AuditionDelaySeconds);
+            return;
+        }
+
+        bool inView = !flying && (CurrentState == State.SongSelect || CurrentState == State.SongConfirm);
+        songPreview.Request(inView ? songSelect.PreviewChart : null, GameSettings.MusicVolumePercent / 100f, PreviewDelaySeconds);
     }
 
     /// <summary>
@@ -992,6 +1114,8 @@ public sealed class GameFlow : MonoBehaviour
             genre = source.genre,
             audio = source.audio,
             audioOffset = source.audioOffset,
+            previewStart = source.previewStart,
+            previewDuration = source.previewDuration,
             jacket = source.jacket,
             guides = System.Array.FindAll(source.guides, time => time >= from),
             notes = notes.ToArray(),

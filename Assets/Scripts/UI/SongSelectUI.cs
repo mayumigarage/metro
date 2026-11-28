@@ -117,6 +117,11 @@ public sealed class SongSelectUI : MonoBehaviour
     private int flipStation = -1;
     private Color flipFromColor;
 
+    // Deleting an imported chart: the plate and key show only while one is chosen.
+    private RectTransform deleteButton;
+    private bool deleteRequested;
+    private int ignoreInputUntilFrame;
+
     public CanvasGroup Group { get; private set; }
 
     /// <summary>Library index of the selected song's chosen chart, -1 when the line has none.</summary>
@@ -124,6 +129,36 @@ public sealed class SongSelectUI : MonoBehaviour
 
     /// <summary>The selected song's station number on its line, "01"...</summary>
     public string SelectedStationNumber => SongGenre.FormatStation(selected + 1);
+
+    /// <summary>
+    /// The chart whose music preview the selected song plays: the chosen difficulty, or, when that one
+    /// sets no preview, another difficulty of the song with the same music that does.
+    /// </summary>
+    public SongChartData PreviewChart
+    {
+        get
+        {
+            if (stations.Count == 0)
+            {
+                return null;
+            }
+
+            SongChartData chosen = SongOf(stations[selected]);
+            if (chosen.previewStart <= 0d)
+            {
+                foreach (int index in stations[selected].Charts)
+                {
+                    SongChartData other = charts.Songs[index];
+                    if (other.previewStart > 0d && other.audio == chosen.audio)
+                    {
+                        return other;
+                    }
+                }
+            }
+
+            return chosen;
+        }
+    }
 
     public LineBadge SelectedBadge => stations.Count > 0 ? stations[selected].Badge : null;
 
@@ -183,6 +218,36 @@ public sealed class SongSelectUI : MonoBehaviour
 
         Text footer = SignKit.CreateText(root, "Footer", Footer, 24, TextAnchor.MiddleRight, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(1f, 0f), new Vector2(-66f, 54f), new Vector2(1700f, 34f));
+
+        BuildDeleteButton(root);
+    }
+
+    /// <summary>The "− DELETE" plate above the footer, for imported charts only.</summary>
+    private void BuildDeleteButton(RectTransform root)
+    {
+        deleteButton = UiKit.CreateRect(root, "Delete");
+        UiKit.Place(deleteButton, new Vector2(1f, 0f), new Vector2(-64f, 108f), new Vector2(210f, 72f));
+
+        RoundedRectGraphic plate = SignKit.CreateRoundedRect(deleteButton, "Plate", SignKit.Face, 12f);
+        UiKit.Stretch(plate);
+        RoundedRectGraphic border = SignKit.CreateRoundedRect(deleteButton, "Border", SignKit.MetroRed, 12f, 5f);
+        UiKit.Stretch(border);
+        SignKit.AddRelay(plate).Clicked = eventData =>
+        {
+            if (eventData.button == UnityEngine.EventSystems.PointerEventData.InputButton.Left)
+            {
+                // Acted on in Update: the dialog blocks, and must not do so inside the click event.
+                deleteRequested = true;
+            }
+        };
+
+        Text label = SignKit.CreateText(deleteButton, "Label", "− DELETE", 34, TextAnchor.MiddleCenter, SignKit.MetroRed, true);
+        UiKit.Stretch(label);
+        label.rectTransform.anchoredPosition = new Vector2(0f, 34 * SignKit.CapRaise);
+
+        // The key, beside the plate rather than in the footer: that line has no room to grow.
+        Text key = SignKit.CreateText(deleteButton, "Key", "DEL", 24, TextAnchor.MiddleRight, SignKit.InkDim, true);
+        UiKit.Place(key, new Vector2(0f, 0.5f), new Vector2(-118f, 24 * SignKit.CapRaise), new Vector2(100f, 34f));
     }
 
     /// <summary>Shows the line of <paramref name="lineGenre"/> with <paramref name="songIndex"/> (a library index) selected if it is on it.</summary>
@@ -254,7 +319,25 @@ public sealed class SongSelectUI : MonoBehaviour
 
         if (flow.IsBusy || flow.CurrentState != GameFlow.State.SongSelect || stations.Count == 0)
         {
+            deleteRequested = false;
             return;
+        }
+
+        // The key that closed the delete dialog must not act on the screen too.
+        if (Time.frameCount < ignoreInputUntilFrame)
+        {
+            return;
+        }
+
+        if (deleteRequested || (Keyboard.current != null && Keyboard.current.deleteKey.wasPressedThisFrame))
+        {
+            deleteRequested = false;
+            if (deleteButton.gameObject.activeSelf)
+            {
+                flow.DeleteSelectedSong();
+                ignoreInputUntilFrame = Time.frameCount + 3;
+                return;
+            }
         }
 
         float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
@@ -665,6 +748,7 @@ public sealed class SongSelectUI : MonoBehaviour
         detailChangedAt = Time.unscaledTime;
         detailSlideFrom = slideFrom;
         gradeRow.gameObject.SetActive(stations.Count > 0);
+        deleteButton.gameObject.SetActive(stations.Count > 0 && ImportedCharts.Contains(SongOf(stations[selected]).id));
         if (stations.Count == 0)
         {
             titleText.text = "NO SONGS";

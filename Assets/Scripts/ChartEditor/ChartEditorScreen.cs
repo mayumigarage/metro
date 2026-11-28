@@ -249,6 +249,19 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
                 NewChart(false);
             }
         }
+        else if (!string.IsNullOrEmpty(chartPath) && !File.Exists(chartPath) && !dirty)
+        {
+            // The chart left open was deleted from the song select: do not leave it to be saved back.
+            RefreshChartList();
+            if (chartPaths.Length > 0)
+            {
+                Load(chartPaths[0]);
+            }
+            else
+            {
+                NewChart(false);
+            }
+        }
 
         openedFrame = Time.frameCount;
         enabled = true;
@@ -270,6 +283,7 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
 
     private void OnDisable()
     {
+        auditioning = false;
         playback?.Stop();
     }
 
@@ -302,6 +316,12 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
 
     private void Update()
     {
+        // Anything else that makes sound ends the audition.
+        if (auditioning && (playback.IsPlaying || (flow != null && flow.IsEmbeddedPreview)))
+        {
+            auditioning = false;
+        }
+
         if (flow != null)
         {
             flow.SetGameViewport(show3D ? gameViewport : new Rect(0f, 0f, 1f, 1f));
@@ -352,6 +372,118 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
         }
     }
 
+    // ------------------------------------------------------------------ preview (thumbnail) audition
+
+    [NonSerialized] private bool auditioning;
+
+    /// <summary>The chart whose song select preview is being auditioned, null when none is (GameFlow plays it).</summary>
+    public SongChartData AuditionChart => enabled && auditioning ? Chart : null;
+
+    public float AuditionVolume => musicVolume;
+
+    private void ToggleAudition()
+    {
+        if (auditioning)
+        {
+            auditioning = false;
+            return;
+        }
+
+        if (GetAudioClip() == null)
+        {
+            Notify("音源がないため試聴できません");
+            return;
+        }
+
+        if (playback.IsPlaying)
+        {
+            StopPlayback();
+        }
+
+        if (flow.IsEmbeddedPreview)
+        {
+            flow.StopEmbeddedPreview();
+            previewWasRunning = false;
+        }
+
+        auditioning = true;
+    }
+
+    private void SetPreviewStartToCursor()
+    {
+        double start = Math.Round(Math.Max(0.001d, cursorTime) * 1000d) / 1000d;
+        Modify("Set preview start", () => Chart.previewStart = start);
+        Notify($"試聴の開始を {start:0.00}s にしました");
+    }
+
+    /// <summary>The stretch the song select will play, in song time; false when the music is not there to tell.</summary>
+    private bool TryGetPreviewRange(out double from, out double to)
+    {
+        from = to = 0d;
+        if (audioClip == null)
+        {
+            return false;
+        }
+
+        double start = SongPreviewPlayer.GetClipStart(Chart);
+        if (start < 0d)
+        {
+            start = SongPreviewPlayer.GetAutoClipStart(audioClip.length);
+        }
+
+        double duration = Chart.previewDuration > 0d ? Chart.previewDuration : SongPreviewPlayer.DefaultDurationSeconds;
+        from = start + Chart.audioOffset;
+        to = Math.Min(audioClip.length, start + duration) + Chart.audioOffset;
+        return to > from;
+    }
+
+    /// <summary>A bar along the waveform column over the preview stretch (dim while it is the automatic one).</summary>
+    private void DrawPreviewRange()
+    {
+        if (!TryGetPreviewRange(out double from, out double to))
+        {
+            return;
+        }
+
+        Rect column = columns.First(item => item.Kind == ColumnKind.Wave).Rect;
+        float top = Mathf.Max(HeaderHeight, TimeToY(to));
+        float bottom = Mathf.Min(timelineHeight, TimeToY(from));
+        if (bottom <= top)
+        {
+            return;
+        }
+
+        float alpha = Chart.previewStart > 0d ? 1f : 0.4f;
+        EditorGUI.DrawRect(new Rect(column.x, top, column.width, bottom - top), new Color(1f, 0.75f, 0.2f, 0.14f * alpha));
+        EditorGUI.DrawRect(new Rect(column.x, top, 3f, bottom - top), new Color(1f, 0.75f, 0.2f, 0.9f * alpha));
+    }
+
+    private void DrawPreviewSection(SongChartData chart)
+    {
+        EditorGUILayout.LabelField("曲選択の試聴（サムネ）", EditorStyles.boldLabel);
+        EditorGUI.BeginChangeCheck();
+        double start = EditorGUILayout.DoubleField(new GUIContent("開始(秒)", "曲選択で流し始める時刻（譜面の時刻）。0 は自動。"), chart.previewStart);
+        double duration = EditorGUILayout.DoubleField(new GUIContent("長さ(秒)", $"この長さを繰り返す。0 は {SongPreviewPlayer.DefaultDurationSeconds:0} 秒。"), chart.previewDuration);
+        if (EditorGUI.EndChangeCheck())
+        {
+            Modify("Set preview", () =>
+            {
+                chart.previewStart = Math.Max(0d, start);
+                chart.previewDuration = Math.Max(0d, duration);
+            });
+        }
+
+        if (GUILayout.Button("開始を再生位置にする", EditorStyles.miniButton))
+        {
+            SetPreviewStartToCursor();
+        }
+
+        if (GUILayout.Button(auditioning ? "■ 試聴を停止" : "▶ 試聴", EditorStyles.miniButton))
+        {
+            Defer(ToggleAudition);
+        }
+    }
+
     private void ApplySoundSettings()
     {
         playback.MusicEnabled = musicEnabled;
@@ -376,6 +508,7 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
 
     private void Load(string path)
     {
+        auditioning = false;
         playback?.Stop();
         string json = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
         SongChartData chart = ChartLoader.Parse(json, Path.GetFileNameWithoutExtension(path));
@@ -409,6 +542,12 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
         {
             Directory.CreateDirectory(ChartsDirectory);
             string path = IsInChartsDirectory(chartPath) ? chartPath : NewChartPath();
+            if (!File.Exists(path))
+            {
+                // A chart made here is not an imported one, even under a name an imported one once had.
+                ImportedCharts.Forget(Path.GetFileNameWithoutExtension(path));
+            }
+
             File.WriteAllText(path, json, new UTF8Encoding(false));
             chartPath = path;
         }
@@ -497,6 +636,11 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
             File.Move(chartPath + ".meta", target + ".meta");
         }
 
+        if (IsInChartsDirectory(target))
+        {
+            ImportedCharts.Rename(ChartName, newName);
+        }
+
         chartPath = target;
         RefreshChartList();
         Notify($"{newName} に名前を変更しました");
@@ -517,6 +661,53 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
 
         File.WriteAllText(path, ChartJsonWriter.Write(Chart), new UTF8Encoding(false));
         Notify($"{Path.GetFileName(path)} に書き出しました");
+    }
+
+    /// <summary>Reads another player's chart package (or chart file) into the chart folder and opens its first chart.</summary>
+    private void ImportPackage()
+    {
+        if (!ConfirmDiscard())
+        {
+            return;
+        }
+
+        playback.Stop();
+        ChartPackage.ImportResult imported = ChartPackage.ImportInteractive();
+        if (imported == null)
+        {
+            return;
+        }
+
+        RefreshChartList();
+        if (imported.Paths.Count > 0)
+        {
+            Load(imported.Paths[0]);
+            loadedAudioPath = null; // an overwritten chart may keep its audio value with other content
+        }
+    }
+
+    /// <summary>Writes the song (every difficulty, music, art) as one file to hand to another player.</summary>
+    private void ExportPackage()
+    {
+        Normalize();
+        string id = string.IsNullOrEmpty(chartPath) ? SafeFileName(Chart.title) : ChartName;
+        string start = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), SafeFileName(Chart.title) + "." + ChartPackage.Extension);
+        string filter = $"譜面パッケージ (*.{ChartPackage.Extension})\0*.{ChartPackage.Extension}\0\0";
+        string path = NativeDialogs.SaveFile("配布用パッケージを書き出し", filter, start, ChartPackage.Extension);
+        if (string.IsNullOrEmpty(path))
+        {
+            return;
+        }
+
+        try
+        {
+            NativeDialogs.Notify("配布用パッケージ", ChartPackage.Export(Chart, id, path));
+        }
+        catch (Exception exception) when (ChartPackage.IsFileError(exception))
+        {
+            Debug.LogError($"Chart package could not be written: {exception.Message}");
+            Notify("書き出せませんでした");
+        }
     }
 
     private void NewChart()
@@ -1364,13 +1555,13 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
         {
             StopPlayback();
         }
+        else if (flow.IsEmbeddedPreview)
+        {
+            // Space stops the game preview too, like a video editor's one play / stop key.
+            StopSplitPreview();
+        }
         else
         {
-            if (flow.IsEmbeddedPreview)
-            {
-                flow.StopEmbeddedPreview();
-            }
-
             playStartTime = cursorTime;
             ApplySoundSettings();
             playback.Play(GetAudioClip(), cursorTime, Chart);
@@ -1418,6 +1609,14 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
     /// </summary>
     private void TogglePreview()
     {
+        // P stops the music playback (Space) too instead of switching over to the preview.
+        if (playback.IsPlaying)
+        {
+            StopPlayback();
+            Repaint();
+            return;
+        }
+
         if (!show3D)
         {
             PreviewInGame();
@@ -1426,17 +1625,22 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
 
         if (flow.IsEmbeddedPreview)
         {
-            flow.StopEmbeddedPreview();
-            previewWasRunning = false;
-            if (returnOnStop)
-            {
-                cursorTime = playStartTime;
-                RevealCursor();
-            }
+            StopSplitPreview();
         }
         else
         {
             StartSplitPreview();
+        }
+    }
+
+    private void StopSplitPreview()
+    {
+        flow.StopEmbeddedPreview();
+        previewWasRunning = false;
+        if (returnOnStop)
+        {
+            cursorTime = playStartTime;
+            RevealCursor();
         }
     }
 
@@ -2783,6 +2987,8 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
         DrawSecondsRuler(bottom, top);
         DrawGuideBeats(bottom, top);
 
+        DrawPreviewRange();
+
         // Song end / audio end
         if (audioClip != null)
         {
@@ -3306,8 +3512,18 @@ public sealed partial class ChartEditorScreen : MonoBehaviour
             EditorGUILayout.HelpBox(waveformNote, MessageType.Info);
         }
 
+        GUILayout.Space(6f);
+        DrawPreviewSection(chart);
+        GUILayout.Space(6f);
+
+        // Editor settings (PlayerPrefs), not part of the chart: kept without saving the chart.
+        EditorGUI.BeginChangeCheck();
         musicVolume = EditorGUILayout.Slider("音量", musicVolume, 0f, 1f);
         clapVolume = EditorGUILayout.Slider("ノーツ音量", clapVolume, 0f, 1f);
+        if (EditorGUI.EndChangeCheck())
+        {
+            SaveLayout();
+        }
     }
 
 

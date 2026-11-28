@@ -37,6 +37,7 @@ public static class GameSettings
     private static int audioOffsetMs;
     private static bool noteSound;
     private static int noteSoundVolumePercent = 60;
+    private static int laserTargetOpacityPercent = 100;
 
     public const int MaxAudioOffsetMs = 300;
 
@@ -204,6 +205,13 @@ public static class GameSettings
         set { Load(); Apply(ref noteSoundVolumePercent, Mathf.Clamp(value, 0, 100)); }
     }
 
+    /// <summary>0..100: how solid the circle at a laser's destination is drawn (<see cref="LaserNoteView"/>). 0 hides it.</summary>
+    public static int LaserTargetOpacityPercent
+    {
+        get { Load(); return laserTargetOpacityPercent; }
+        set { Load(); Apply(ref laserTargetOpacityPercent, Mathf.Clamp(value, 0, 100)); }
+    }
+
     /// <summary>
     /// Shifts the music later on the song clock (negative = earlier), added to the chart's own
     /// audioOffset, for the output latency of the player's speakers. Read when a song starts.
@@ -340,6 +348,7 @@ public static class GameSettings
         audioOffsetMs = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "audioOffsetMs", audioOffsetMs), -MaxAudioOffsetMs, MaxAudioOffsetMs);
         noteSound = PlayerPrefs.GetInt(Prefix + "noteSound", 0) != 0;
         noteSoundVolumePercent = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "noteSoundVolume", noteSoundVolumePercent), 0, 100);
+        laserTargetOpacityPercent = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "laserTargetOpacity", laserTargetOpacityPercent), 0, 100);
         laserColorIndex[0] = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "leftLaserColor", 0), 0, LaserColors.Length - 1);
         laserColorIndex[1] = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "rightLaserColor", 0), 0, LaserColors.Length - 1);
     }
@@ -377,6 +386,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(Prefix + "audioOffsetMs", audioOffsetMs);
         PlayerPrefs.SetInt(Prefix + "noteSound", noteSound ? 1 : 0);
         PlayerPrefs.SetInt(Prefix + "noteSoundVolume", noteSoundVolumePercent);
+        PlayerPrefs.SetInt(Prefix + "laserTargetOpacity", laserTargetOpacityPercent);
         PlayerPrefs.SetInt(Prefix + "leftLaserColor", laserColorIndex[0]);
         PlayerPrefs.SetInt(Prefix + "rightLaserColor", laserColorIndex[1]);
     }
