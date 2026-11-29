@@ -13,7 +13,8 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class GenreSelectUI : MonoBehaviour
 {
-    private const string Footer = "← →  選択        Q / E  分け方        ENTER / A  決定        ESC / B  タイトルへ        I  読み込み";
+    private static string Footer => "← →  選択        Q / E  分け方        ENTER / A  決定        ESC / B  タイトルへ"
+        + (PlatformSupport.ChartAuthoring ? "        I  読み込み" : string.Empty);
     private const float BadgeDiameter = 250f;
     private const float BadgeSpacing = 380f;
     private const float RowWidth = 1680f;
@@ -98,7 +99,10 @@ public sealed class GenreSelectUI : MonoBehaviour
         Text footer = SignKit.CreateText(root, "Footer", Footer, 24, TextAnchor.MiddleCenter, SignKit.InkDim, true);
         UiKit.Place(footer, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 34f));
 
-        BuildImportButton(root);
+        if (PlatformSupport.ChartAuthoring)
+        {
+            BuildImportButton(root);
+        }
     }
 
     /// <summary>The "+ IMPORT" plate in the bottom right corner: add another player's chart.</summary>
@@ -292,7 +296,7 @@ public sealed class GenreSelectUI : MonoBehaviour
             return;
         }
 
-        if (importRequested || (Keyboard.current != null && Keyboard.current.iKey.wasPressedThisFrame))
+        if (PlatformSupport.ChartAuthoring && (importRequested || (Keyboard.current != null && Keyboard.current.iKey.wasPressedThisFrame)))
         {
             importRequested = false;
             flow.ImportCharts();

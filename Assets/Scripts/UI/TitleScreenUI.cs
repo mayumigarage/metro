@@ -152,7 +152,7 @@ public sealed class TitleScreenUI : MonoBehaviour
         // The prompt breathes; its button gives a small press now and then.
         float breath = 0.5f + 0.5f * Mathf.Cos(now * 3.2f);
         promptGroup.alpha = (0.55f + 0.45f * breath) * (1f - Mathf.Clamp01(header * 3f));
-        quit.SetPlateAlpha(1f - Mathf.Clamp01(header * 3f));
+        quit.SetPlateAlpha(PlatformSupport.CanQuit ? 1f - Mathf.Clamp01(header * 3f) : 0f);
         float press = Mathf.Repeat(now, 1.6f);
         promptButton.localScale = Vector3.one * (press < 0.12f ? 0.9f : 1f);
 
@@ -173,7 +173,7 @@ public sealed class TitleScreenUI : MonoBehaviour
             return;
         }
 
-        if (MenuInput.Cancel)
+        if (PlatformSupport.CanQuit && MenuInput.Cancel)
         {
             MenuInput.Consume();
             quit.Open();
@@ -219,7 +219,7 @@ public sealed class TitleScreenUI : MonoBehaviour
                 : keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame ? TitleMode.Multi
                 : keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame ? TitleMode.Editor
                 : (TitleMode?)null;
-            if (shortcut.HasValue)
+            if (shortcut.HasValue && TitleModeSelect.IsShownMode(shortcut.Value))
             {
                 modes.Select(shortcut.Value);
                 Decide();

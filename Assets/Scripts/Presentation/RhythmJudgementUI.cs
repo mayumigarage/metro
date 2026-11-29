@@ -189,6 +189,7 @@ public sealed class RhythmJudgementUI : MonoBehaviour
         {
             sign = Instantiate(prefab, root, false);
             sign.name = prefab.name;
+            PlatformSupport.UseWebFont(sign.gameObject);
         }
         else
         {

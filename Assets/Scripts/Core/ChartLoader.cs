@@ -247,6 +247,12 @@ public sealed class ChartLoader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Where a build writes JSON copies of the charts that ship with the game, apart from
+    /// the player's own (<see cref="UserChartsDirectory"/>). The game never reads them back.
+    /// </summary>
+    public static string BundledChartsDirectory => Path.Combine(Application.persistentDataPath, "BundledCharts");
+
     private readonly List<SongChartData> songs = new List<SongChartData>();
 
     /// <summary>All songs, easiest first.</summary>
@@ -259,8 +265,31 @@ public sealed class ChartLoader : MonoBehaviour
 
     private void Awake()
     {
+        // Not in the Editor (the files are in the project) nor in a browser (no folder to open).
+        if (!Application.isEditor && !PlatformSupport.IsWeb)
+        {
+            ExportBundledCharts();
+        }
+
         LoadLibrary();
         Select(0, false);
+    }
+
+    /// <summary>Writes each bundled chart to <see cref="BundledChartsDirectory"/> as it is, overwriting older copies.</summary>
+    private void ExportBundledCharts()
+    {
+        try
+        {
+            Directory.CreateDirectory(BundledChartsDirectory);
+            foreach (TextAsset asset in Resources.LoadAll<TextAsset>(ResourcesFolder))
+            {
+                File.WriteAllBytes(Path.Combine(BundledChartsDirectory, asset.name + ".json"), asset.bytes);
+            }
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            Debug.LogWarning($"Bundled charts could not be written: {exception.Message}", this);
+        }
     }
 
     public void LoadLibrary()

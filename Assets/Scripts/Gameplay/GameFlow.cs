@@ -254,7 +254,7 @@ public sealed class GameFlow : MonoBehaviour
     /// <summary>Title (mode select: エディター, or `E`) → the chart editor, at once (no train doors).</summary>
     public void OpenChartEditor()
     {
-        if (CurrentState != State.Title || IsBusy)
+        if (!PlatformSupport.ChartAuthoring || CurrentState != State.Title || IsBusy)
         {
             return;
         }
@@ -384,7 +384,7 @@ public sealed class GameFlow : MonoBehaviour
     /// <summary>Genre select's IMPORT: reads another player's chart and shows the genre it went to.</summary>
     public void ImportCharts()
     {
-        if (CurrentState != State.GenreSelect || IsBusy)
+        if (!PlatformSupport.ChartAuthoring || CurrentState != State.GenreSelect || IsBusy)
         {
             return;
         }

@@ -67,6 +67,11 @@ public static class SignKit
         {
             if (signFont == null)
             {
+                signFont = PlatformSupport.WebFont;
+            }
+
+            if (signFont == null)
+            {
                 signFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Yu Gothic UI", "Meiryo", "Arial" }, 32);
                 if (signFont == null)
                 {
@@ -83,6 +88,11 @@ public static class SignKit
     {
         get
         {
+            if (logoFont == null)
+            {
+                logoFont = PlatformSupport.WebFont;
+            }
+
             if (logoFont == null)
             {
                 logoFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Semibold", "Segoe UI", "Arial" }, 64);
@@ -107,6 +117,11 @@ public static class SignKit
             if (titleFont == null)
             {
                 titleFont = Resources.Load<Font>("Fonts/Outfit-ExtraLight");
+                if (titleFont == null)
+                {
+                    titleFont = PlatformSupport.WebFont;
+                }
+
                 if (titleFont == null)
                 {
                     titleFont = Font.CreateDynamicFontFromOSFont(new[] { "Outfit ExtraLight", "Outfit", "Segoe UI Light", "Segoe UI" }, 64);

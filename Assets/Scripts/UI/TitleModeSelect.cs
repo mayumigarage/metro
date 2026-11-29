@@ -76,6 +76,9 @@ public sealed class TitleModeSelect
 
     public static bool IsAvailable(TitleMode mode) => mode != TitleMode.Multi;
 
+    /// <summary>Whether the mode has a box at all (the browser has no chart editor).</summary>
+    public static bool IsShownMode(TitleMode mode) => mode != TitleMode.Editor || PlatformSupport.ChartAuthoring;
+
     public static Color GetColor(TitleMode mode)
     {
         switch (mode)
@@ -101,10 +104,11 @@ public sealed class TitleModeSelect
         float middle = (BandLeft + Notch + BandRight - HeadLength) * 0.5f;
 
         // Hit areas first, so they sit under everything: a box and its name together.
-        for (int index = 0; index < modes.Length; index++)
+        int count = Array.FindAll(modes, IsShownMode).Length;
+        for (int index = 0; index < count; index++)
         {
             TitleMode mode = modes[index];
-            float x = middle + (index - 1) * BoxSpacing;
+            float x = middle + (index - (count - 1) * 0.5f) * BoxSpacing;
             RoundedRectGraphic hit = SignKit.CreateRoundedRect(root, $"Hit_{mode}", Color.clear);
             UiKit.Place(hit, centre, new Vector2(x, BandY - 70f), new Vector2(BoxSpacing - 20f, 380f));
             UiPointerRelay relay = SignKit.AddRelay(hit);

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "unityroom-build",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [".claude/skills/unityroom/serve.py"],
+      "port": 8765
+    }
+  ]
+}

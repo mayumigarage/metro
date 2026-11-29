@@ -40,6 +40,11 @@ public static class UiKit
         {
             if (mainFont == null)
             {
+                mainFont = PlatformSupport.WebFont;
+            }
+
+            if (mainFont == null)
+            {
                 mainFont = Font.CreateDynamicFontFromOSFont(
                     new[] { "Bahnschrift", "Segoe UI", "Yu Gothic UI", "Meiryo", "Arial" }, 32);
                 if (mainFont == null)
