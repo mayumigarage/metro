@@ -64,7 +64,9 @@ public sealed class TitleQuitDialog
     /// <summary>Opens the confirmation with "いいえ" chosen.</summary>
     public void Open()
     {
+        SoundEffects.Play(Sfx.Confirm);
         dialog.SetActive(true);
+        selected = 0;
         Select(0);
     }
 
@@ -86,6 +88,7 @@ public sealed class TitleQuitDialog
         if (MenuInput.Cancel)
         {
             MenuInput.Consume();
+            SoundEffects.Play(Sfx.Back);
             Close();
             return;
         }
@@ -108,6 +111,11 @@ public sealed class TitleQuitDialog
 
     private void Select(int choice)
     {
+        if (choice != selected)
+        {
+            SoundEffects.Play(Sfx.Cursor);
+        }
+
         selected = choice;
         for (int index = 0; index < faces.Length; index++)
         {
@@ -121,6 +129,7 @@ public sealed class TitleQuitDialog
     {
         if (selected == 0)
         {
+            SoundEffects.Play(Sfx.Back);
             Close();
             return;
         }

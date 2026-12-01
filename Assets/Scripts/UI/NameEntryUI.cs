@@ -172,6 +172,7 @@ public sealed class NameEntryUI : MonoBehaviour
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
+                SoundEffects.Play(Sfx.Back);
                 Close();
                 return;
             }
@@ -232,6 +233,7 @@ public sealed class NameEntryUI : MonoBehaviour
 
         if (moveX != 0 || moveY != 0)
         {
+            SoundEffects.Play(Sfx.Cursor);
             Move(moveX, moveY);
         }
     }
@@ -275,6 +277,11 @@ public sealed class NameEntryUI : MonoBehaviour
             UiPointerRelay relay = SignKit.AddRelay(key.Face);
             relay.Entered = () =>
             {
+                if (selected != keyIndex)
+                {
+                    SoundEffects.Play(Sfx.Cursor);
+                }
+
                 selected = keyIndex;
                 RefreshKeys();
             };
@@ -308,6 +315,7 @@ public sealed class NameEntryUI : MonoBehaviour
 
     private void Press(Key key)
     {
+        SoundEffects.Play(key.Kind == KeyKind.Cancel ? Sfx.Back : key.Kind == KeyKind.Ok ? Sfx.Confirm : Sfx.Cursor);
         switch (key.Kind)
         {
             case KeyKind.Character:
@@ -332,6 +340,7 @@ public sealed class NameEntryUI : MonoBehaviour
 
     private void Submit()
     {
+        SoundEffects.Play(Sfx.Confirm);
         GameSettings.PlayerName = name.ToString();
         Close();
     }

@@ -112,6 +112,7 @@ public sealed class TrainDoorTransition : MonoBehaviour
         yield return Animate(PullBackSeconds, t => SetZoom(Mathf.Lerp(openScale, 1f, Ease.OutCubic(t))));
 
         // (1) The doors close.
+        SoundEffects.Play(Sfx.DoorClose);
         yield return Animate(CloseSeconds, t =>
         {
             SetDoors(1f - Ease.InOutCubic(t));
@@ -142,6 +143,7 @@ public sealed class TrainDoorTransition : MonoBehaviour
         badge.SetCode(toLetter, toNumber);
 
         // (2) The doors open, then the view goes through the doorway.
+        SoundEffects.Play(Sfx.DoorOpen);
         yield return Animate(OpenSeconds, t =>
         {
             SetDoors(Ease.InOutCubic(t));

@@ -73,6 +73,11 @@ public sealed class TitleScreenUI : MonoBehaviour
         {
             if (inModes && !flow.IsBusy)
             {
+                if (modes.Selected != mode)
+                {
+                    SoundEffects.Play(Sfx.Cursor);
+                }
+
                 modes.Select(mode);
             }
         };
@@ -242,6 +247,7 @@ public sealed class TitleScreenUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         inModes = true;
         phaseAt = Time.unscaledTime;
         backdrop.Clear();
@@ -251,6 +257,7 @@ public sealed class TitleScreenUI : MonoBehaviour
     /// <summary>Mode select → title: the band fades, the map starts over.</summary>
     private void CloseModes()
     {
+        SoundEffects.Play(Sfx.Back);
         inModes = false;
         phaseAt = Time.unscaledTime;
         modes.Hide();

@@ -316,12 +316,14 @@ public sealed class SongSelectUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         SongLibraryOrder.Sort = sort;
         Resort();
     }
 
     private void ToggleOrder()
     {
+        SoundEffects.Play(Sfx.Cursor);
         SongLibraryOrder.Descending = !SongLibraryOrder.Descending;
         orderFlipAt = Time.unscaledTime;
         Resort();
@@ -546,6 +548,7 @@ public sealed class SongSelectUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         selected = index;
         // Moving along the line keeps the difficulty, or the nearest one the song has.
         stations[selected].Chart = GetClosestChart(stations[selected], preferredGrade);
@@ -559,6 +562,7 @@ public sealed class SongSelectUI : MonoBehaviour
         int chart = station.Chart + direction;
         if (chart < 0 || chart >= station.Charts.Count)
         {
+            SoundEffects.Play(Sfx.Deny);
             bumpAt = Time.unscaledTime;
             bumpDirection = direction;
             return;
@@ -575,6 +579,7 @@ public sealed class SongSelectUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         int direction = chart > station.Chart ? 1 : -1;
         flipFromColor = station.Badge.Ring.color;
         flipAt = Time.unscaledTime;
@@ -729,6 +734,7 @@ public sealed class SongSelectUI : MonoBehaviour
         int chart = FindChart(stations[selected], grade);
         if (chart < 0)
         {
+            SoundEffects.Play(Sfx.Deny);
             bumpAt = Time.unscaledTime;
             bumpDirection = grade > SongOf(stations[selected]).Difficulty.Index ? 1 : -1;
             return;

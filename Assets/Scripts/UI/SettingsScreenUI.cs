@@ -136,6 +136,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
         {
             if (eventData.button == PointerEventData.InputButton.Left && !HasDialog)
             {
+                SoundEffects.Play(Sfx.Back);
                 Close();
             }
         };
@@ -267,6 +268,8 @@ public sealed class SettingsScreenUI : MonoBehaviour
             () => $"{GameSettings.MusicVolumePercent}", steps => GameSettings.MusicVolumePercent += steps, 10, "1", "10");
         Add(audio, "音声オフセット", "曲の音を鳴らすタイミングの補正。音がノーツより遅れて聞こえるなら −（次に曲を始めたときから）",
             () => $"{GameSettings.AudioOffsetMs:+0;-0;0} ms", steps => GameSettings.AudioOffsetMs += steps, 10, "1", "10");
+        Add(audio, "効果音の音量", "メニューの操作音や電車のドアなどの音の大きさ",
+            () => $"{GameSettings.SfxVolumePercent}", steps => GameSettings.SfxVolumePercent += steps, 10, "1", "10");
         Add(audio, "ノーツ音", "ノーツを取ったときに音を鳴らす",
             () => OnOff(GameSettings.NoteSound), steps => GameSettings.NoteSound = !GameSettings.NoteSound);
         Add(audio, "ノーツ音の音量", "ノーツ音の大きさ",
@@ -378,6 +381,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
         {
             if (eventData.button == PointerEventData.InputButton.Left && CanTakeInput)
             {
+                SoundEffects.Play(Sfx.Cursor);
                 tabFocus = false;
                 ShowTab(index, 0);
             }
@@ -526,6 +530,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
                 Select(index, false);
                 if (setting.Confirm != null)
                 {
+                    SoundEffects.Play(Sfx.Confirm);
                     setting.Confirm();
                 }
             }
@@ -644,6 +649,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         selected = index;
         tabFocus = false;
         RefreshCards();
@@ -653,11 +659,14 @@ public sealed class SettingsScreenUI : MonoBehaviour
     {
         if (card.Setting.Confirm != null)
         {
+            SoundEffects.Play(Sfx.Confirm);
             card.Setting.Confirm();
             return;
         }
 
         card.Setting.Adjust(steps);
+        // After the change, so the sound effect volume is heard at its new value.
+        SoundEffects.Play(Sfx.Cursor);
         RefreshCards();
     }
 
@@ -679,6 +688,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
         if (MenuInput.Cancel || MenuInput.Option)
         {
             MenuInput.Consume();
+            SoundEffects.Play(Sfx.Back);
             Close();
             return;
         }
@@ -705,6 +715,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
             }
             else if (MenuInput.Down || MenuInput.Confirm)
             {
+                SoundEffects.Play(Sfx.Cursor);
                 tabFocus = false;
                 RefreshCards();
                 return;
@@ -713,6 +724,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
 
         if (tabStep != 0)
         {
+            SoundEffects.Play(Sfx.Cursor);
             ShowTab((tabIndex + tabStep + tabs.Count) % tabs.Count, 0);
             return;
         }
@@ -726,6 +738,7 @@ public sealed class SettingsScreenUI : MonoBehaviour
         {
             if (selected == 0)
             {
+                SoundEffects.Play(Sfx.Cursor);
                 tabFocus = true;
                 RefreshCards();
             }

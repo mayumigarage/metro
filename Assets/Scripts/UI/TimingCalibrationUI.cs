@@ -299,6 +299,7 @@ public sealed class TimingCalibrationUI : MonoBehaviour
         if (MenuInput.Cancel)
         {
             MenuInput.Consume();
+            SoundEffects.Play(Sfx.Back);
             if (step == Step.Choose)
             {
                 Close();
@@ -313,15 +314,18 @@ public sealed class TimingCalibrationUI : MonoBehaviour
 
         if (MenuInput.Left || MenuInput.Up)
         {
+            SoundEffects.Play(Sfx.Cursor);
             Select((selected + buttons.Count - 1) % buttons.Count);
         }
         else if (MenuInput.Right || MenuInput.Down)
         {
+            SoundEffects.Play(Sfx.Cursor);
             Select((selected + 1) % buttons.Count);
         }
         else if (MenuInput.Confirm)
         {
             MenuInput.Consume();
+            SoundEffects.Play(Sfx.Confirm);
             buttons[selected].Act();
         }
     }
@@ -470,6 +474,7 @@ public sealed class TimingCalibrationUI : MonoBehaviour
             {
                 if (eventData.button == PointerEventData.InputButton.Left && Time.unscaledTime - openedAt >= InputGraceSeconds)
                 {
+                    SoundEffects.Play(Sfx.Confirm);
                     button.Act();
                 }
             };

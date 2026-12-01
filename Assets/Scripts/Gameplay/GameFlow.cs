@@ -67,6 +67,7 @@ public sealed class GameFlow : MonoBehaviour
     private string playingLetter = "M";
     private string playingStation = "00";
     private float resumeAt;
+    private int countedNumber;
     private bool autoPlayed;
     private bool flying;
     private bool menusDark;
@@ -243,6 +244,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         doors.Run(SignKit.MetroRed, "M", "00", "M", "01", () =>
         {
             title.Hide();
@@ -259,6 +261,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         title.Hide();
         chartEditor.Open(this);
         CurrentState = State.ChartEditor;
@@ -376,6 +379,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Back);
         genreSelect.Hide();
         title.ShowModes(TitleMode.Solo);
         CurrentState = State.Title;
@@ -472,6 +476,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         if (genre != selectedGenre)
         {
             browsedSong = -1;
@@ -488,6 +493,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Back);
         browsedSong = songSelect.SelectedSongIndex;
         songSelect.Hide();
         genreSelect.Show(genre);
@@ -502,6 +508,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         browsedSong = songIndex;
         browsedStation = stationNumber;
         songSign.Show(chartLoader.Songs[songIndex], genre, stationNumber);
@@ -515,6 +522,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Back);
         songSign.Hide();
         CurrentState = State.SongSelect;
     }
@@ -530,6 +538,7 @@ public sealed class GameFlow : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Confirm);
         int songIndex = browsedSong;
         string station = browsedStation;
         doors.Run(GetBrowsedLineColor(), genre.Letter, station, genre.Letter, station, () =>
@@ -543,6 +552,7 @@ public sealed class GameFlow : MonoBehaviour
     private IEnumerator HoldSongIntro(int songIndex)
     {
         songIntro.BeginHold(songIntroSeconds);
+        SoundEffects.Play(Sfx.Soon);
         float end = Time.unscaledTime + songIntroSeconds;
 
         // Music imported in a build is a file: read it now, and keep the intro up until it is there.
@@ -589,6 +599,7 @@ public sealed class GameFlow : MonoBehaviour
     {
         if (!IsBusy && CanOpenSettings)
         {
+            SoundEffects.Play(Sfx.Confirm);
             options.Open(GetSettingsLineColor());
         }
     }
@@ -687,6 +698,7 @@ public sealed class GameFlow : MonoBehaviour
         }
 
         MenuInput.Consume();
+        SoundEffects.Play(Sfx.Confirm);
         songClock.Pause();
         pauseMenu.Show(chart, playingLetter, playingStation);
         CurrentState = State.Paused;
@@ -703,6 +715,7 @@ public sealed class GameFlow : MonoBehaviour
         pauseMenu.Hide();
         countdownBadge.gameObject.SetActive(true);
         resumeAt = Time.unscaledTime + resumeCountdownSeconds;
+        countedNumber = 0;
         CurrentState = State.Resuming;
         UpdateResuming();
     }
@@ -825,7 +838,14 @@ public sealed class GameFlow : MonoBehaviour
             // Counts 3, 2, 1 over the countdown, however long it is set to be, in a
             // station badge that pops in with each number.
             float count = remaining / resumeCountdownSeconds * 3f;
-            countdownBadge.SetCode(Mathf.Clamp(Mathf.CeilToInt(count), 1, 3).ToString(), null);
+            int number = Mathf.Clamp(Mathf.CeilToInt(count), 1, 3);
+            if (number != countedNumber)
+            {
+                countedNumber = number;
+                SoundEffects.Play(Sfx.Count);
+            }
+
+            countdownBadge.SetCode(number.ToString(), null);
             float sinceTick = 1f - (count - Mathf.Floor(count));
             countdownBadge.Rect.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, Ease.OutBack(sinceTick / 0.35f));
             return;
@@ -845,6 +865,7 @@ public sealed class GameFlow : MonoBehaviour
         hud.SetVisible(false);
         laneCombo.SetVisible(false);
         laneJudgement.SetVisible(false);
+        SoundEffects.Play(Sfx.Result);
         result.Show(chart, score, newRecord, autoPlayed, playingLetter, playingStation);
         CurrentState = State.Result;
     }

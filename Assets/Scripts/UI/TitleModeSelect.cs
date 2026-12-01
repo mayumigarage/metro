@@ -233,9 +233,11 @@ public sealed class TitleModeSelect
         if (next < 0 || next >= entries.Count)
         {
             entries[selected].ShakeAt = Time.unscaledTime;
+            SoundEffects.Play(Sfx.Deny);
             return false;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         selected = next;
         return true;
     }
@@ -243,6 +245,7 @@ public sealed class TitleModeSelect
     /// <summary>The chosen mode cannot be entered: its box shakes and the notice shows.</summary>
     public void Refuse()
     {
+        SoundEffects.Play(Sfx.Deny);
         entries[selected].ShakeAt = Time.unscaledTime;
         messageUntil = Time.unscaledTime + 2.2f;
     }

@@ -233,6 +233,7 @@ public sealed class GenreSelectUI : MonoBehaviour
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         SongLibraryOrder.Grouping = grouping;
         messageUntil = 0f;
         BuildFolders(false);
@@ -338,7 +339,13 @@ public sealed class GenreSelectUI : MonoBehaviour
 
     private void Select(int index)
     {
-        selected = Mathf.Clamp(index, 0, folders.Count - 1);
+        index = Mathf.Clamp(index, 0, folders.Count - 1);
+        if (index != selected)
+        {
+            SoundEffects.Play(Sfx.Cursor);
+        }
+
+        selected = index;
     }
 
     private void Decide()
@@ -346,6 +353,7 @@ public sealed class GenreSelectUI : MonoBehaviour
         Folder folder = folders[selected];
         if (folder.SongCount == 0)
         {
+            SoundEffects.Play(Sfx.Deny);
             folder.ShakeUntil = Time.unscaledTime + 0.35f;
             message.text = SongLibraryOrder.Grouping == SongGrouping.Genre
                 ? $"「{folder.Genre.ShortName}」の曲はまだありません（譜面に \"genre\": \"{folder.Genre.Id}\" を指定）"

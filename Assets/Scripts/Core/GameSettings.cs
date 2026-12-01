@@ -37,6 +37,7 @@ public static class GameSettings
     private static int audioOffsetMs;
     private static bool noteSound;
     private static int noteSoundVolumePercent = 60;
+    private static int sfxVolumePercent = 70;
     private static int laserTargetOpacityPercent = 100;
 
     public const int MaxAudioOffsetMs = 300;
@@ -189,6 +190,13 @@ public static class GameSettings
     {
         get { Load(); return musicVolumePercent; }
         set { Load(); Apply(ref musicVolumePercent, Mathf.Clamp(value, 0, 100)); }
+    }
+
+    /// <summary>0..100: the menu and transition sounds (<see cref="SoundEffects"/>).</summary>
+    public static int SfxVolumePercent
+    {
+        get { Load(); return sfxVolumePercent; }
+        set { Load(); Apply(ref sfxVolumePercent, Mathf.Clamp(value, 0, 100)); }
     }
 
     /// <summary>A tick whenever a note is hit (<see cref="NoteSoundPlayer"/>). Off by default.</summary>
@@ -348,6 +356,7 @@ public static class GameSettings
         audioOffsetMs = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "audioOffsetMs", audioOffsetMs), -MaxAudioOffsetMs, MaxAudioOffsetMs);
         noteSound = PlayerPrefs.GetInt(Prefix + "noteSound", 0) != 0;
         noteSoundVolumePercent = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "noteSoundVolume", noteSoundVolumePercent), 0, 100);
+        sfxVolumePercent = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "sfxVolume", sfxVolumePercent), 0, 100);
         laserTargetOpacityPercent = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "laserTargetOpacity", laserTargetOpacityPercent), 0, 100);
         laserColorIndex[0] = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "leftLaserColor", 0), 0, LaserColors.Length - 1);
         laserColorIndex[1] = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "rightLaserColor", 0), 0, LaserColors.Length - 1);
@@ -386,6 +395,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(Prefix + "audioOffsetMs", audioOffsetMs);
         PlayerPrefs.SetInt(Prefix + "noteSound", noteSound ? 1 : 0);
         PlayerPrefs.SetInt(Prefix + "noteSoundVolume", noteSoundVolumePercent);
+        PlayerPrefs.SetInt(Prefix + "sfxVolume", sfxVolumePercent);
         PlayerPrefs.SetInt(Prefix + "laserTargetOpacity", laserTargetOpacityPercent);
         PlayerPrefs.SetInt(Prefix + "leftLaserColor", laserColorIndex[0]);
         PlayerPrefs.SetInt(Prefix + "rightLaserColor", laserColorIndex[1]);

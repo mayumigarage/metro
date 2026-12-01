@@ -280,6 +280,11 @@ public sealed class MenuList
         {
             if (Interactable)
             {
+                if (index != selected)
+                {
+                    SoundEffects.Play(Sfx.Cursor);
+                }
+
                 Select(index);
             }
         };
@@ -332,6 +337,7 @@ public sealed class MenuList
     {
         if (item.Confirm != null)
         {
+            SoundEffects.Play(Sfx.Confirm);
             // The press that confirmed must not reach the screen this opens.
             MenuInput.Consume();
             item.Confirm();
@@ -344,6 +350,7 @@ public sealed class MenuList
 
     private void Step(Item item, int direction)
     {
+        SoundEffects.Play(Sfx.Cursor);
         item.Adjust(direction);
         Refresh();
     }
@@ -356,6 +363,7 @@ public sealed class MenuList
             return;
         }
 
+        SoundEffects.Play(Sfx.Cursor);
         selected = target;
         Refresh();
         SelectionChanged?.Invoke();
